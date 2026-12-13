@@ -49,11 +49,13 @@ jobs:
       - run: dotnet restore RepoTracker.slnx --locked-mode
       - run: dotnet build RepoTracker.slnx -c Release --no-restore
       - run: dotnet test tests/RepoTracker.Core.Tests -c Release --no-build
-      - run: dotnet test tests/RepoTracker.IntegrationTests -c Release --no-build
-      - run: ./tests/TrayHistory.Tests.ps1
-      - run: ./tests/PackageRuntime.Tests.ps1
+      # The timeout fixture needs a child process to start before its deadline.
+      - run: dotnet test tests/RepoTracker.IntegrationTests -c Release --no-build -- xUnit.ParallelizeTestCollections=false
+      # Isolate the exit codes of deliberately failing child processes in negative tests.
+      - run: pwsh -NoProfile -NonInteractive -File ./tests/TrayHistory.Tests.ps1
+      - run: pwsh -NoProfile -NonInteractive -File ./tests/PackageRuntime.Tests.ps1
       - if: hashFiles('tests/PortableMigration.Tests.ps1') != ''
-        run: ./tests/PortableMigration.Tests.ps1
+        run: pwsh -NoProfile -NonInteractive -File ./tests/PortableMigration.Tests.ps1
 
       - name: Verify portable packaging on manual runs
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
