@@ -1,47 +1,42 @@
-# 发布到 GitHub（维护者说明）
+# 发布到 GitHub
 
-## 不更改本地 remote 的历史同步
+公开仓库为 [vent0s/RepoTracker](https://github.com/vent0s/RepoTracker)。开发仓库与公开仓库可能处于不同提交。发布前单独核对目标分支，保留现有 remote 和 upstream。
 
-可以直接向 `git@github.com:vent0s/RepoTracker.git` 推送明确的 ref，无需添加或修改 remote，也无需 clone 发布仓库。普通分支推送会传输该提交可达的完整历史，保留提交 SHA、作者、时间与提交说明。它不包含尚未提交的工作区内容，也不迁移 GitLab 的 issue、合并请求、CI 配置之外的服务设置或发布附件。
+## 本机审计
 
-建议将本地 `main` 同步到 GitHub `main`，以后继续向同一目标推送。不要把这种历史同步误写成必须使用 `--mirror`：Git 的 `--mirror` 会处理 `refs/` 下的全部引用，包括远程跟踪引用，并会强制更新及删除目标引用，不适合这里日常从开发仓库向发布仓库同步的需求。[Git push 官方说明](https://git-scm.com/docs/git-push)。
+先按 [安全说明](../SECURITY.md) 安装检查工具并在本克隆启用钩子。提交身份使用公开用户名和 GitHub 设置中显示的隐私邮箱。以下命令需在项目根目录用 PowerShell 7 执行。
 
-## 首次准备时的只读检查结果（2026-10-19，提交前历史记录）
+```powershell
+node tools/privacy.mjs --worktree
+node tools/privacy.mjs --staged
+git diff --cached --check
+git diff --cached
+```
 
-- 本地是主工作树，当前分支为 `main`，仍跟踪原来的 `origin/main`；没有改动 remote 或 tracking。
-- 本地已提交历史有 4 个提交，HEAD 为 `4cb0d57ddbb29997eb1754aeed07bbcb5af73b09`，无 tag。
-- GitHub 连接器确认 `vent0s/RepoTracker` 为公开仓库；`git ls-remote --symref git@github.com:vent0s/RepoTracker.git HEAD` 及 `git ls-remote --heads git@github.com:vent0s/RepoTracker.git` 均成功返回空结果，尚未创建任何分支。
-- 当前安装器、0.5.1 功能和文档等存在未提交变更；直接推送现有 HEAD 不会带上这些内容。
-- 首次准备阶段只完成 README、截图与同步说明，未 commit、创建分支、push、创建 GitHub Release 或上传附件。
+逐项检查新增文件、路径、提交说明、截图、原始日志和历史提交。使用合成数据和相对路径。真实个人目录、设备与网络标识、内部地址、对话原文、配置和凭据都不应公开。检查输出只在本机查看，发布前还需检查安装包内的文档与清单。
 
-首次推送会创建远端 `refs/heads/main`。说明这一点后，用户明确回复“好的，提交并推送吧，不管是 gitlab 还是 github”，授权本次提交并同步 GitLab 既有 `main` 与 GitHub 首次 `main`。本地不新增分支、不更改 remote / tracking，不用强推；后续其他新分支仍须单独获得明确授权。
+## 核对待推送范围
 
-## 实际发布顺序
+```powershell
+$target = 'https://github.com/vent0s/RepoTracker.git'
+$base = (git ls-remote --exit-code --heads $target refs/heads/main) -split '\s+' | Select-Object -First 1
+if ($LASTEXITCODE -or $base -notmatch '^[a-f0-9]{40}$') { throw '无法确认公开分支' }
+$tip = git rev-parse HEAD
+git merge-base --is-ancestor $base $tip
+if ($LASTEXITCODE) { throw '先核对公开版本和本地历史的差异' }
+git log --oneline "$base..$tip"
+git diff --stat $base $tip
+node tools/privacy.mjs --range $base $tip
+if ($LASTEXITCODE) { throw '禁止推送，请检查全部待发布提交' }
+git push --dry-run $target "${tip}:refs/heads/main"
+```
 
-1. 确认要公开的完整历史范围和本项目许可证。历史会包含此前已提交的规划文档、本机路径、提交作者信息，以及后来删除的内容；仅在当前工作区删文件或加入 `.gitignore` 不会从历史中移除它们。若需要清理历史，应另外讨论范围，因为改写历史会改变提交 SHA。
-2. 在现有工作树整理、验证并提交拟发布内容，保留其他未纳入发布的改动；不自动创建本地分支。README 默认英文，中文入口为 `README.zh-CN.md`，截图一并提交。
-3. 重新读取 GitHub refs。若目标不存在，必须先取得上方明确的首次创建授权；若出现已有提交，检查能否快进，拒绝时先调查，不直接强推。
-4. 目标分支已存在或已明确获准首次创建后，先预演再推送：
+普通推送会带上目标尚未拥有的所有祖先。即使最终版本已经删除某项信息，较早的提交仍可能泄露它。若本地历史含有内部记录，请从公开分支的已核实版本单独整理可公开的改动，再复核完整范围。不要合并含私密内容的旧历史，不要强推或镜像推送。
 
-   ```powershell
-   git ls-remote --heads git@github.com:vent0s/RepoTracker.git
-   git push --dry-run git@github.com:vent0s/RepoTracker.git refs/heads/main:refs/heads/main
-   git push git@github.com:vent0s/RepoTracker.git refs/heads/main:refs/heads/main
-   ```
+获得发布授权、审计和预演均通过后，使用同一提交号和目标执行普通快进推送，重新读取远端确认结果。若曾泄露密钥，优先撤销或轮换。历史清理需要单独规划，也无法收回外部克隆。
 
-   不使用 `-u`、`--set-upstream`、`--force`、`--mirror` 或 `--prune`，也不修改本地 `origin`。
+## 自动检查和发行
 
-5. 对比以下两个 SHA，并再次核对 `git remote -v` 与本地分支 upstream 保持原值：
+[公开仓库 CI](https://github.com/vent0s/RepoTracker/actions/workflows/ci.yml) 使用标准 Windows 托管运行器，仅读取源码。推送到 main 和针对 main 的拉取请求会触发文本检查、锁定依赖恢复、Release 构建及非交互测试。外部贡献者的工作流需要维护者审批，审批前检查工作流和脚本的差异。
 
-   ```powershell
-   git rev-parse refs/heads/main
-   git ls-remote --heads git@github.com:vent0s/RepoTracker.git refs/heads/main
-   git remote -v
-   git for-each-ref --format='%(refname) %(upstream:short)' refs/heads
-   ```
-
-6. 从选定的已提交源码构建正式分发包，检查 `package-manifest.json` / `installer-manifest.json` 的源码提交、版本、`SourceDirty` 和 SHA-256。准备发布说明，按用户明确授权创建对应 tag / GitHub Release 并上传 Setup、ZIP、校验文件及清单。Git 历史同步本身不会上传 `publish/` 中的安装包。
-
-## 当前交付边界
-
-现有本机包为 0.5.1，`SourceCommit` 为上述 HEAD，但 `SourceDirty: true`；它不是“该提交即完整构建源码”的可复现公开发行依据。项目尚未选择许可证，包未签名，Windows 11 与物理高 / 混合 DPI 等边界见[兼容性说明](兼容性与发布说明.md)。这份文档不把文档就绪或本机包可运行等同于已经公开发行。
+在 main 上手动运行还会验证便携包构建。工作流不上传产物、不创建 tag 或 Release。正式发布前从干净的已审计提交重新构建，核对许可证、签名状态、兼容性、版本号、源码提交、SourceDirty 和 SHA-256，另行确认发行范围。

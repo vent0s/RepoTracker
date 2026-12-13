@@ -1,0 +1,60 @@
+name: Public CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event.repository.visibility == 'public'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the checkout and every incoming commit
+        shell: pwsh
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          ./tools/Install-PrivacyTools.ps1
+          node tools/privacy.mjs --worktree
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:BASE) {
+            node tools/privacy.mjs --range $env:BASE $env:GITHUB_SHA
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          node --test tests/privacy.test.mjs
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore RepoTracker.slnx --locked-mode
+      - run: dotnet build RepoTracker.slnx -c Release --no-restore
+      - run: dotnet test tests/RepoTracker.Core.Tests -c Release --no-build
+      - run: dotnet test tests/RepoTracker.IntegrationTests -c Release --no-build
+      - run: ./tests/TrayHistory.Tests.ps1
+      - run: ./tests/PackageRuntime.Tests.ps1
+      - if: hashFiles('tests/PortableMigration.Tests.ps1') != ''
+        run: ./tests/PortableMigration.Tests.ps1
+
+      - name: Verify portable packaging on manual runs
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: ./publish-win-x64.ps1 -PortableOnly
