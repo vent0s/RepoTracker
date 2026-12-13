@@ -124,7 +124,9 @@ dotnet run --project src/RepoTracker.Desktop/RepoTracker.Desktop.csproj --config
 
 From an existing source checkout, start at `dotnet restore`.
 
-For a portable package, run `pwsh -NoProfile -File ./publish-win-x64.ps1 -PortableOnly`. Omit `-PortableOnly` to also build Setup; this needs the Inno Setup version specified in the [installation guide](doc/安装与升级.md). Build output goes under `publish/`.
+Once the build dependencies are installed, double-click `publish-win-x64.bat` in the repository root to build both Setup and the portable ZIP without arguments. It prints the output paths and waits for a key before closing. For a portable package only, run `.\publish-win-x64.bat -PortableOnly`. Build output goes under `publish/`.
+
+The batch file finds PowerShell 7 on PATH, in standard installation directories, or in the current user's Codex runtime directory. SDK 10.0.201 is required by default; the script prefers `.local/dotnet/10.0.201/dotnet.exe` and otherwise uses the system SDK. Setup requires `.local/installer-tools/inno-7.1.0/ISCC.exe`; see the [installation guide](doc/安装与升级.md). Append `-SdkVersion <version>` for an explicit compatibility build with another installed SDK, without changing `global.json`.
 
 Developer references: [development and verification (Chinese)](doc/开发与运行.md), [technical design (Chinese)](doc/技术设计.md), [interaction design (Chinese)](doc/交互设计.md), [screenshot generation](doc/images/README.md).
 

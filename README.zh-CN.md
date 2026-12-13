@@ -124,7 +124,9 @@ dotnet run --project src/RepoTracker.Desktop/RepoTracker.Desktop.csproj --config
 
 已有源码工作区直接从 `dotnet restore` 开始。
 
-运行 `pwsh -NoProfile -File ./publish-win-x64.ps1 -PortableOnly` 生成便携包；省略 `-PortableOnly` 会同时生成 Setup，需要[安装说明](doc/安装与升级.md)指定版本的 Inno Setup。构建产物位于 `publish/`。
+依赖就绪后，直接双击根目录的 `publish-win-x64.bat` 即可生成 Setup 安装包和便携 ZIP，无需输入参数；结束后显示产物路径并等待按键关闭。只需便携包时运行 `.\publish-win-x64.bat -PortableOnly`。构建产物位于 `publish/`。
+
+批处理会从 PATH、常规安装目录和当前用户的 Codex 运行时目录查找 PowerShell 7，避免终端无法识别 `pwsh`。默认使用 SDK 10.0.201，优先读取 `.local/dotnet/10.0.201/dotnet.exe`，否则使用系统 SDK；安装器需要 `.local/installer-tools/inno-7.1.0/ISCC.exe`，详见[安装说明](doc/安装与升级.md)。若明确使用其他已安装版本进行兼容构建，追加 `-SdkVersion <版本号>`，不会修改 `global.json`。
 
 开发资料：[开发与验证](doc/开发与运行.md)、[技术设计](doc/技术设计.md)、[交互设计](doc/交互设计.md)、[截图生成](doc/images/README.md)。
 

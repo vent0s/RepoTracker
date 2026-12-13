@@ -14,6 +14,9 @@
 #ifndef RunningMutex
   #define RunningMutex "Local\Septim.RepoTracker.Installed"
 #endif
+#ifndef StartupPrefix
+  #define StartupPrefix "RepoTracker."
+#endif
 
 [Setup]
 AppId={#ProductId}
@@ -62,9 +65,21 @@ chinesesimplified.CloseBeforeUninstall=请先从 RepoTracker 托盘菜单选择�
 english.CloseBeforeUninstall=Exit RepoTracker from its tray menu before uninstalling. Your repositories and settings will be preserved.
 chinesesimplified.Launch=启动 RepoTracker
 english.Launch=Launch RepoTracker
+chinesesimplified.MigrateTitle=迁移旧便携版
+english.MigrateTitle=Migrate an older portable copy
+chinesesimplified.MigrateDescription=自动接管检测到的旧便携版，保留配置与仓库。
+english.MigrateDescription=Replace detected portable copies while preserving settings and repositories.
+chinesesimplified.MigrateDetails=安装会检测当前用户正在运行或已登记自启的便携版，正常关闭旧版，将已有自启切换到安装目录，并在安装成功后删除清单校验通过的旧程序文件。修改过的文件和个人数据会保留。未自动检测到的旧便携版可在下方指定；留空则仅处理自动检测到的版本。
+english.MigrateDetails=Setup detects portable copies running in your session or registered for login startup, closes them normally, moves existing startup entries to the installed copy, and removes verified old program files after installation succeeds. Modified files and personal data are preserved. Optionally select another portable folder below; leave blank to use automatic detection only.
+chinesesimplified.LegacyDirectory=其他旧便携版目录（可选）：
+english.LegacyDirectory=Another old portable folder (optional):
+chinesesimplified.MigrationFailed=旧版迁移未完成。请处理下列问题后重试；不要手动删除个人配置。
+english.MigrationFailed=Migration could not finish. Resolve the following issue and retry; keep your personal settings.
 
 [Files]
-Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "PortableMigration.ps1"; Flags: dontcopy
+Source: "PortableMigration.Core.ps1"; Flags: dontcopy
+Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: CheckPortableStopped
 Source: "{#FileList}"; DestDir: "{app}"; DestName: "installed-files.sha256"; Flags: ignoreversion
 
 [Icons]
@@ -80,13 +95,73 @@ Filename: "{app}\installed.ini"; Section: "Installation"; Key: "AppId"; String: 
 Type: files; Name: "{app}\installed.ini"
 
 [Run]
-Filename: "{app}\RepoTracker.Desktop.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\RepoTracker.Desktop.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent; Check: OfferDefaultLaunch
 
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#ProductId}_is1';
 var
   PreviousFiles: TArrayOfString;
+  MigrationPage: TInputQueryWizardPage;
+  MigrationFailed: Boolean;
+  PortableStoppedVerified: Boolean;
+
+procedure InitializeWizard;
+begin
+  MigrationPage := CreateInputQueryPage(wpSelectDir, CustomMessage('MigrateTitle'),
+    CustomMessage('MigrateDescription'), CustomMessage('MigrateDetails'));
+  MigrationPage.Add(CustomMessage('LegacyDirectory'), False);
+  MigrationPage.Values[0] := ExpandConstant('{param:LEGACYDIR|}');
+end;
+
+function RunPortableMigration(const Phase: String): String;
+var
+  Script, Arguments, Report: String;
+  ExitCode, I: Integer;
+  Lines: TArrayOfString;
+  Succeeded: Boolean;
+begin
+  Script := ExpandConstant('{tmp}\PortableMigration.ps1');
+  if not FileExists(Script) then ExtractTemporaryFile('PortableMigration.ps1');
+  if not FileExists(ExpandConstant('{tmp}\PortableMigration.Core.ps1')) then
+    ExtractTemporaryFile('PortableMigration.Core.ps1');
+  Arguments := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + AddQuotes(Script) +
+    ' -Phase ' + Phase + ' -TargetDirectory ' + AddQuotes(ExpandConstant('{app}')) +
+    ' -PlanPath ' + AddQuotes(ExpandConstant('{tmp}\portable-migration.json')) +
+    ' -ReportPath ' + AddQuotes(ExpandConstant('{tmp}\portable-migration-report.txt')) +
+    ' -ResourcePath ' + AddQuotes(ExpandConstant('{tmp}\portable-resources.txt')) +
+    ' -ProductName ' + AddQuotes('{#ProductName}') + ' -StartupPrefix ' + AddQuotes('{#StartupPrefix}') +
+    ' -ReleaseVersion ' + AddQuotes('{#ReleaseVersion}');
+  if MigrationPage.Values[0] <> '' then
+    Arguments := Arguments + ' -LegacyDirectory ' + AddQuotes(MigrationPage.Values[0]);
+  DeleteFile(ExpandConstant('{tmp}\portable-migration-report.txt'));
+  Succeeded := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Arguments,
+    '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  Report := '';
+  if LoadStringsFromFile(ExpandConstant('{tmp}\portable-migration-report.txt'), Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do Report := Report + Lines[I] + #13#10;
+  Log('Portable migration ' + Phase + ': ' + Report);
+  Result := '';
+  if not Succeeded or (ExitCode <> 0) then
+    Result := CustomMessage('MigrationFailed') + #13#10 + Report + #13#10 + 'Exit code: ' + IntToStr(ExitCode);
+end;
+
+function OfferDefaultLaunch: Boolean;
+begin
+  Result := not FileExists(ExpandConstant('{tmp}\portable-migration.json.resumed'));
+end;
+
+procedure RegisterExtraCloseApplicationsResources;
+var
+  Resources: TArrayOfString;
+  I: Integer;
+begin
+  if LoadStringsFromFile(ExpandConstant('{tmp}\portable-resources.txt'), Resources) then
+    for I := 0 to GetArrayLength(Resources) - 1 do
+      if Resources[I] <> '' then
+        if not RegisterExtraCloseApplicationsResource(Resources[I]) then
+          RaiseException('Cannot register old application for graceful shutdown: ' + Resources[I]);
+end;
 
 function GetFileAttributes(FileName: String): LongWord;
   external 'GetFileAttributesW@kernel32.dll stdcall';
@@ -116,6 +191,7 @@ var
   Entry: TFindRec;
 begin
   Result := '';
+  PortableStoppedVerified := False;
   Target := CanonicalDir(ExpandConstant('{app}'));
   if RegQueryStringValue(HKCU, UninstallKey, 'Inno Setup: App Path', PreviousDir) then begin
     if CompareText(CanonicalDir(PreviousDir), Target) <> 0 then begin
@@ -135,6 +211,7 @@ begin
       FindClose(Entry);
     end;
   end;
+  Result := RunPortableMigration('Prepare');
 end;
 
 function SafeOwnedPath(const RelativePath: String): Boolean;
@@ -183,9 +260,34 @@ begin
   end;
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+procedure CheckPortableStopped;
+var
+  Error: String;
 begin
-  if CurStep = ssPostInstall then RemoveObsoletePackageFiles;
+  // ssInstall happens BEFORE Restart Manager shutdown; the first payload callback happens after it.
+  if not PortableStoppedVerified then begin
+    Error := RunPortableMigration('CheckStopped');
+    if Error <> '' then RaiseException(Error);
+    PortableStoppedVerified := True;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Error: String;
+begin
+  if CurStep = ssPostInstall then begin
+    RemoveObsoletePackageFiles;
+    Error := RunPortableMigration('Complete');
+    MigrationFailed := Error <> '';
+    if MigrationFailed then SuppressibleMsgBox(Error, mbError, MB_OK, IDOK);
+  end;
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  Result := 0;
+  if MigrationFailed then Result := 20;
 end;
 
 function InitializeUninstall(): Boolean;

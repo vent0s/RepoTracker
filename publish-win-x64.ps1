@@ -17,6 +17,19 @@ $project = Join-Path $projectRoot 'src/RepoTracker.Desktop/RepoTracker.Desktop.c
 $version = [string]$projectXml.Project.PropertyGroup.Version
 if ($version -notmatch '^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$') { throw 'Invalid package version.' }
 $packageName = "RepoTracker-$version-win-x64"
+# Check prerequisites before creating output or publishing a package.
+$localDotnet = Join-Path $projectRoot ".local/dotnet/$SdkVersion/dotnet.exe"
+$dotnetPath = if (Test-Path -LiteralPath $localDotnet -PathType Leaf) { $localDotnet }
+    else { (Get-Command dotnet -CommandType Application -ErrorAction Stop).Source }
+Write-Output "Build toolchain: $dotnetPath (SDK $SdkVersion)"
+$installedSdks = @(& $dotnetPath --list-sdks)
+if ($LASTEXITCODE -ne 0) { throw 'Cannot list installed .NET SDKs.' }
+if (!($installedSdks | Where-Object { $_ -match ('^' + [regex]::Escape($SdkVersion) + '\s+\[') })) {
+    throw "Required SDK $SdkVersion is not installed. Installed SDKs: $($installedSdks -join '; '). Install the required SDK, or explicitly use -SdkVersion <installed-version> for a compatibility build."
+}
+if (!$PortableOnly -and !(Test-Path -LiteralPath $CompilerPath -PathType Leaf)) {
+    throw "Inno Setup 7.1.0 compiler was not found at '$CompilerPath'. Use -CompilerPath <path-to-ISCC.exe>, or -PortableOnly to build only the portable ZIP."
+}
 $run = Join-Path $projectRoot ('publish/{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 6))
 $work = Join-Path $run 'build'
 $package = Join-Path $run $packageName
@@ -27,9 +40,9 @@ New-Item -ItemType Directory -Path $work, $package | Out-Null
 
 Push-Location $work
 try {
-    $actualSdk = & dotnet --version
+    $actualSdk = & $dotnetPath --version
     if ($LASTEXITCODE -ne 0 -or $actualSdk -ne $SdkVersion) { throw "Required SDK $SdkVersion is not installed. Use -SdkVersion only for an explicit compatibility build." }
-    & dotnet publish $project --configuration Release --runtime win-x64 --self-contained true `
+    & $dotnetPath publish $project --configuration Release --runtime win-x64 --self-contained true `
         --artifacts-path (Join-Path $work 'artifacts') --output $package '-p:RestoreLockedMode=true' `
         "-p:RuntimeFrameworkVersion=$runtimeVersion" '-p:PublishTrimmed=false' '-p:PublishSingleFile=false' `
         '-p:PublishReadyToRun=false' '-p:DebugType=None' '-p:DebugSymbols=false' '-p:ContinuousIntegrationBuild=true'
@@ -53,7 +66,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD-PARTY-NOTICES.md') -Destin
 # Keep both runtime packages' license/notice files, including files not copied by the SDK.
 Push-Location $work
 try {
-    $cacheLine = & dotnet nuget locals global-packages --list
+    $cacheLine = & $dotnetPath nuget locals global-packages --list
     if ($LASTEXITCODE -ne 0) { throw 'Cannot locate runtime license files.' }
 } finally { Pop-Location }
 $cache = ($cacheLine -replace '^[^:]+:\s*', '').Trim()
@@ -95,3 +108,4 @@ Write-Output "Package: $zip"
 Write-Output "SHA256: $hash"
 Write-Output "SDK: $actualSdk (pinned: $pinnedSdk); runtime: $runtimeVersion; unsigned local preview."
 if (!$PortableOnly) { & (Join-Path $projectRoot 'build-installer.ps1') -PackageDirectory $package -CompilerPath $CompilerPath }
+Write-Output "Packaging complete. Output directory: $run"
