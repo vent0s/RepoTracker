@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 
 namespace RepoTracker.Tests.Shared;
 
@@ -59,8 +60,11 @@ public sealed class TestWorkspace
 
     public static async Task<string> GitInputAsync(string repository, string input, params string[] arguments)
     {
+        // Git reads --index-info paths as bytes, independent of the runner's console code page.
         var start = new ProcessStartInfo("git") { UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(false, true),
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
         foreach (var key in start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray()) start.Environment.Remove(key);
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         start.ArgumentList.Add("-C"); start.ArgumentList.Add(repository);
