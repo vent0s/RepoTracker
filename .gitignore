@@ -1,0 +1,56 @@
+# .NET build and diagnostics
+**/[Bb]in/
+**/[Oo]bj/
+**/TestResults/
+*.binlog
+*.coverage
+*.coveragexml
+
+# Local editor state
+.vs/
+.idea/
+*.rsuser
+*.sln.docstates
+*.DotSettings.user
+*.user
+*.suo
+
+# Reproducible test/build output and explicit local profiles
+.artifacts/
+tests/artifacts/
+/publish/
+/.local/
+
+# Private credentials, local configuration, reports and backups
+.env
+.env.*
+!.env.example
+.aws/
+.ssh/
+.codex/
+.vsconfig.user
+.vscode/settings.json
+*.pem
+*.key
+*.pfx
+*.dpapi
+*.p12
+*.snk
+*.kdbx
+id_rsa*
+id_ed25519*
+*.bundle
+*.log
+*.bak
+*.dmp
+*.trx
+*.local.json
+*.user.json
+*.publishsettings
+*.pubxml.user
+appsettings.Development.json
+credentials.json
+secrets.json
+state.json
+state.json.*
+gitleaks-report.*
