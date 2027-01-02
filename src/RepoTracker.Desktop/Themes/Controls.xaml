@@ -190,4 +190,16 @@
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
+  <DrawingImage x:Key="TrayAlertIcon">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <ImageDrawing ImageSource="{StaticResource AppIcon}" Rect="0,0,32,32" />
+        <!-- Keep the stroke, gap and dot distinct even in the 16 px notification area. -->
+        <GeometryDrawing Brush="#FFC44D">
+          <GeometryDrawing.Geometry><EllipseGeometry Center="22,22" RadiusX="10" RadiusY="10" /></GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#151D2B" Geometry="M 20,14 H 24 V 22 H 20 Z M 20,24 H 24 V 28 H 20 Z" />
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
 </ResourceDictionary>

@@ -46,7 +46,7 @@
   <data name="App.AlreadyRunning" xml:space="preserve"><value>RepoTracker is already running but its window could not be activated. Open it from the notification tray and check that both processes have the same permissions.</value></data>
   <data name="App.StartFailed" xml:space="preserve"><value>Cannot start RepoTracker. Check the startup arguments and user folder permissions.</value></data>
   <data name="Repository.Open" xml:space="preserve"><value>Open folder</value></data>
-  <data name="Repository.ActionsHint" xml:space="preserve"><value>Move to group / Stop tracking</value></data>
+  <data name="Repository.ActionsHint" xml:space="preserve"><value>Move to group, add a child, manage tray alerts or stop tracking</value></data>
   <data name="Action.Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="Action.Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Group.Empty" xml:space="preserve"><value>No repositories in this group</value></data>
@@ -133,6 +133,26 @@
   <data name="Startup.Toggle" xml:space="preserve"><value>Start when I sign in to Windows</value></data>
   <data name="Startup.Help" xml:space="preserve"><value>Off by default; enable separately on each computer. Saved automatically. Starts hidden at sign-in; select its tray icon to open. Enable again after moving the application folder.</value></data>
   <data name="Tray.Open" xml:space="preserve"><value>Open RepoTracker</value></data>
+  <data name="Tray.AlertTip" xml:space="preserve"><value>RepoTracker · Repositories with uncommitted changes ({0})</value></data>
+  <data name="Tray.StaleTip" xml:space="preserve"><value> · Pending recheck ({0})</value></data>
+  <data name="Tray.Tab" xml:space="preserve"><value>Tray alerts</value></data>
+  <data name="Tray.Heading" xml:space="preserve"><value>Uncommitted changes</value></data>
+  <data name="Tray.Counts" xml:space="preserve"><value>Active alerts ({0}) · Muted repositories ({1})</value></data>
+  <data name="Tray.Description" xml:space="preserve"><value>The tray icon shows an exclamation mark when a repository has uncommitted changes. Muted repositories are still checked. Each worktree has its own setting, saved automatically.</value></data>
+  <data name="Tray.Search" xml:space="preserve"><value>Search by name or path</value></data>
+  <data name="Tray.Filter" xml:space="preserve"><value>Filter by alert status</value></data>
+  <data name="Tray.All" xml:space="preserve"><value>All repositories</value></data>
+  <data name="Tray.Active" xml:space="preserve"><value>Active alerts</value></data>
+  <data name="Tray.MutedOnly" xml:space="preserve"><value>Muted</value></data>
+  <data name="Tray.NoMatch" xml:space="preserve"><value>No repositories match this filter.</value></data>
+  <data name="Tray.Empty" xml:space="preserve"><value>Add a repository in the main panel to manage its alerts.</value></data>
+  <data name="Tray.Mute" xml:space="preserve"><value>Mute</value></data>
+  <data name="Tray.MuteAccessible" xml:space="preserve"><value>Mute tray alerts for {0} ({1})</value></data>
+  <data name="Tray.MuteAction" xml:space="preserve"><value>Mute tray alerts</value></data>
+  <data name="Tray.RestoreAction" xml:space="preserve"><value>Restore tray alerts</value></data>
+  <data name="Tray.MutedHint" xml:space="preserve"><value>Tray alerts muted. Status checks continue.</value></data>
+  <data name="Tray.Muted" xml:space="preserve"><value>Tray alerts muted for {0}. Status checks continue.</value></data>
+  <data name="Tray.Restored" xml:space="preserve"><value>Tray alerts restored for {0}.</value></data>
   <data name="Tray.Help" xml:space="preserve"><value>Select the tray icon to open the panel without a taskbar button. Right-click for settings or exit. If hidden under the corner arrow, drag it out or enable it in Windows taskbar settings. Windows controls which icons are hidden.</value></data>
   <data name="Source.Tab" xml:space="preserve"><value>Source rules</value></data>
   <data name="Source.PriorityHint" xml:space="preserve"><value>Exact hosts take priority; wildcards use the longest suffix. Rules only affect display.</value></data>
@@ -303,4 +323,40 @@ Known upstream: {2}
   <data name="Repository.ScanOnAdd" xml:space="preserve"><value>Also look for nested repositories</value></data>
   <data name="Repository.ScanProgress" xml:space="preserve"><value>Scanning: {0} directories checked, {1} repositories found…</value></data>
   <data name="Repository.ScanTimeLimit" xml:space="preserve"><value>The scan reached its time limit (about 30 seconds). You can import the repositories found so far. Results may be incomplete; scan a smaller nested repository to continue.</value></data>
+  <data name="Update.Tab" xml:space="preserve"><value>Software update</value></data>
+  <data name="Update.Current" xml:space="preserve"><value>Installed version {0} · Windows x64</value></data>
+  <data name="Update.Explanation" xml:space="preserve"><value>Only changed files are downloaded. RepoTracker verifies the release signature and file hashes before restarting. If installation or startup fails, it attempts to restore the previous version.</value></data>
+  <data name="Update.Idle" xml:space="preserve"><value>Ready to check</value></data>
+  <data name="Update.Manual" xml:space="preserve"><value>Checks run only when requested. You decide when to download and restart.</value></data>
+  <data name="Update.Check" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Update.Apply" xml:space="preserve"><value>Download and restart</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="Update.Latest" xml:space="preserve"><value>Up to date for this source</value></data>
+  <data name="Update.Ahead" xml:space="preserve"><value>The installed version is newer</value></data>
+  <data name="Update.Available" xml:space="preserve"><value>Update available</value></data>
+  <data name="Update.Summary" xml:space="preserve"><value>Version {0} · {1} changed files · {2} to download. Your repository list, groups and preferences stay in place.</value></data>
+  <data name="Update.SourceLabel" xml:space="preserve"><value>Update source</value></data>
+  <data name="Update.Default" xml:space="preserve"><value>GitHub (default)</value></data>
+  <data name="Update.Local" xml:space="preserve"><value>Local test</value></data>
+  <data name="Update.SourceHint" xml:space="preserve"><value>Enter an HTTPS base URL or a local folder. A successful check saves the source for this profile. Only releases signed by the trusted publisher are accepted.</value></data>
+  <data name="Update.SaveSourceFailed" xml:space="preserve"><value>The source could not be saved.</value></data>
+  <data name="Update.Preparing" xml:space="preserve"><value>Preparing the update…</value></data>
+  <data name="Update.Downloading" xml:space="preserve"><value>Verified {0} of {1} files · {2} of {3}</value></data>
+  <data name="Update.Restarting" xml:space="preserve"><value>Restarting RepoTracker…</value></data>
+  <data name="Update.RestartHint" xml:space="preserve"><value>Keep RepoTracker open while it verifies the update.</value></data>
+  <data name="Update.Canceled" xml:space="preserve"><value>Update canceled</value></data>
+  <data name="Update.Unchanged" xml:space="preserve"><value>No program files were replaced.</value></data>
+  <data name="Update.Installed" xml:space="preserve"><value>Update installed and startup verified.</value></data>
+  <data name="Update.Restored" xml:space="preserve"><value>The update failed. The previous version was restored.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Update could not continue</value></data>
+  <data name="Update.Error.Source" xml:space="preserve"><value>Check your connection and the update address. Use HTTPS or a local folder.</value></data>
+  <data name="Update.Error.NotPublished" xml:space="preserve"><value>No update index was found at this source. Check the address or try again later.</value></data>
+  <data name="Update.Error.Signature" xml:space="preserve"><value>The release signature could not be verified. No files were installed.</value></data>
+  <data name="Update.Error.InvalidPackage" xml:space="preserve"><value>The update is incomplete or failed verification. Check the source and try again.</value></data>
+  <data name="Update.Error.FullSetup" xml:space="preserve"><value>This installation needs a full upgrade. Run the new Setup in the existing directory.</value></data>
+  <data name="Update.Error.LocalChanges" xml:space="preserve"><value>Installed files differ from the recorded version. Your changes were preserved. Check the files or use Setup to repair them.</value></data>
+  <data name="Update.Error.Busy" xml:space="preserve"><value>Close other instances of RepoTracker and try again.</value></data>
+  <data name="Update.Error.Launch" xml:space="preserve"><value>The updater could not start. Close other instances, check folder permissions and try again.</value></data>
+  <data name="Update.Error.Rollback" xml:space="preserve"><value>Recovery was incomplete. Preserve the backup in the program folder and use Setup to repair RepoTracker.</value></data>
+  <data name="Update.Error.IO" xml:space="preserve"><value>Check the update source, available disk space and folder permissions. No files were installed.</value></data>
 </root>

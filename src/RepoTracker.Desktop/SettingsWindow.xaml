@@ -5,6 +5,30 @@
         Title="{l10n:Text Settings.Title}" Width="660" Height="740" ResizeMode="NoResize" Style="{StaticResource {x:Type Window}}"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner" AutomationProperties.AutomationId="WindowSettings">
   <Window.Resources>
+    <Style x:Key="TrayMuteSwitch" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border x:Name="HitArea" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="8,7" CornerRadius="5">
+          <StackPanel Orientation="Horizontal">
+            <Border x:Name="Box" Width="16" Height="16" BorderBrush="{DynamicResource DimBrush}" BorderThickness="1" CornerRadius="3">
+              <Path x:Name="Mark" Data="M 0,4 L 3,7 L 10,0" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                    StrokeLineJoin="Round" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" />
+            </Border>
+            <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="Box" Property="Background" Value="{DynamicResource SelectedBrush}" />
+            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+          </Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HitArea" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="HitArea" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="TabItem">
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /><Setter Property="Padding" Value="16,10" />
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
@@ -73,6 +97,115 @@
           <StackPanel Grid.Row="5"><TextBlock Text="{l10n:Text Source.PreviewHint}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" /><DockPanel><Button DockPanel.Dock="Right" Content="{l10n:Text Action.Preview}" Click="PreviewRule" Margin="8,0,0,0" AutomationProperties.AutomationId="PreviewSource" /><TextBox x:Name="PreviewUrl" AutomationProperties.AutomationId="PreviewUrl" /></DockPanel></StackPanel>
           <TextBlock x:Name="PreviewResult" Grid.Row="6" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" Margin="0,10,0,0" AutomationProperties.AutomationId="PreviewResult" />
         </Grid></ScrollViewer>
+      </TabItem>
+      <TabItem Header="{l10n:Text Tray.Tab}" AutomationProperties.AutomationId="TrayAlertsTab">
+        <Grid Loaded="LoadTrayAlerts">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition />
+          </Grid.RowDefinitions>
+          <DockPanel>
+            <Image Source="{StaticResource TrayAlertIcon}" Width="36" Height="36" Margin="0,0,12,0" />
+            <StackPanel>
+              <TextBlock Text="{l10n:Text Tray.Heading}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding TrayAlertCounts}" Margin="0,4,0,0" Foreground="{DynamicResource MutedBrush}" AutomationProperties.AutomationId="TrayAlertCounts" />
+            </StackPanel>
+          </DockPanel>
+          <TextBlock Grid.Row="1" Text="{l10n:Text Tray.Description}" Margin="0,12,0,16" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" LineHeight="21" />
+          <Grid Grid.Row="2" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBox x:Name="TraySearch" TextChanged="FilterTrayAlerts" AutomationProperties.AutomationId="TraySearch" AutomationProperties.Name="{l10n:Text Tray.Search}" />
+            <TextBlock Text="{l10n:Text Tray.Search}" Foreground="{DynamicResource DimBrush}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
+              <TextBlock.Style><Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=TraySearch}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+              </Style></TextBlock.Style>
+            </TextBlock>
+            <ComboBox Grid.Column="1" x:Name="TrayFilter" Margin="10,0,0,0" MinWidth="138" SelectedIndex="0" SelectionChanged="FilterTrayAlerts"
+                      AutomationProperties.AutomationId="TrayFilter" AutomationProperties.Name="{l10n:Text Tray.Filter}">
+              <ComboBoxItem Content="{l10n:Text Tray.All}" />
+              <ComboBoxItem Content="{l10n:Text Tray.Active}" />
+              <ComboBoxItem Content="{l10n:Text Tray.MutedOnly}" />
+            </ComboBox>
+          </Grid>
+          <ScrollViewer Grid.Row="3" x:Name="TrayScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="TrayRepositories" AutomationProperties.AutomationId="TrayRepositories" AutomationProperties.Name="{l10n:Text Repository.List}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Background="Transparent">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Margin="2,7,12,7" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                      <TextBlock Text="{Binding Path}" Foreground="{DynamicResource DimBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" ToolTip="{Binding StatusTooltip}" Margin="0,0,8,0" VerticalAlignment="Center">
+                      <TextBlock.Style><Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding HasTrayAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding StatusTone}" Value="Error"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style></TextBlock.Style>
+                    </TextBlock>
+                    <CheckBox Grid.Column="2" Content="{l10n:Text Tray.Mute}" Margin="0,0,2,0" VerticalAlignment="Center" Style="{StaticResource TrayMuteSwitch}"
+                              IsChecked="{Binding TrayAlertMuted, Mode=OneWay}" Checked="ToggleTrayAlert" Unchecked="ToggleTrayAlert"
+                              IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                              AutomationProperties.AutomationId="MuteTrayAlert" AutomationProperties.Name="{Binding MuteAccessibleName}" />
+                    <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource BorderBrush}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Grid.Row="3" Margin="0,24" HorizontalAlignment="Center" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap">
+            <TextBlock.Style><Style TargetType="TextBlock">
+              <Setter Property="Text" Value="{l10n:Text Tray.NoMatch}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HasItems, ElementName=TrayRepositories}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding RepositoryCount}" Value="0"><Setter Property="Text" Value="{l10n:Text Tray.Empty}" /></DataTrigger>
+              </Style.Triggers>
+            </Style></TextBlock.Style>
+          </TextBlock>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="UpdatesTab" Header="{l10n:Text Update.Tab}" AutomationProperties.AutomationId="UpdatesTab">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Loaded="LoadUpdates">
+          <StackPanel Margin="0,0,6,8">
+            <DockPanel>
+              <Image Source="{StaticResource AppIcon}" Width="38" Height="38" Margin="0,0,12,0" />
+              <StackPanel>
+                <TextBlock Text="RepoTracker" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="AppVersion" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" AutomationProperties.AutomationId="AppVersion" />
+              </StackPanel>
+            </DockPanel>
+            <TextBlock Text="{l10n:Text Update.Explanation}" Margin="0,16,0,18" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" LineHeight="21" />
+            <Border Background="{DynamicResource InputBrush}" CornerRadius="7" Padding="16,14">
+              <StackPanel>
+                <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="15"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="UpdateStatus" />
+                <TextBlock x:Name="UpdateDetails" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" LineHeight="21" Margin="0,5,0,0"
+                           AutomationProperties.AutomationId="UpdateDetails" />
+                <ProgressBar x:Name="UpdateProgressBar" Visibility="Collapsed" Height="5" Margin="0,12,0,0" Foreground="{DynamicResource AccentBrush}" />
+                <WrapPanel Margin="0,12,0,0">
+                  <Button x:Name="ApplyButton" Click="InstallUpdate" Content="{l10n:Text Update.Apply}" Margin="0,0,8,0"
+                          AutomationProperties.AutomationId="InstallUpdate" Visibility="Collapsed" Background="{DynamicResource SelectedBrush}" Foreground="{DynamicResource AccentBrush}" />
+                  <Button x:Name="CheckButton" Click="CheckForUpdates" Content="{l10n:Text Update.Check}" AutomationProperties.AutomationId="CheckForUpdates"
+                          Background="{DynamicResource SelectedBrush}" Foreground="{DynamicResource AccentBrush}" />
+                  <Button x:Name="CancelUpdateButton" Click="CancelUpdate" Content="{l10n:Text Action.Cancel}" AutomationProperties.AutomationId="CancelUpdate" Visibility="Collapsed" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <StackPanel x:Name="SourceControls">
+              <DockPanel Margin="0,18,0,9">
+                <Button DockPanel.Dock="Right" Click="UseLocalSource" Content="{l10n:Text Update.Local}" Margin="8,0,0,0" AutomationProperties.AutomationId="LocalSource" />
+                <Button DockPanel.Dock="Right" Click="ResetUpdateSource" Content="{l10n:Text Update.Default}" Margin="8,0,0,0" AutomationProperties.AutomationId="GitHubSource" />
+                <TextBlock Text="{l10n:Text Update.SourceLabel}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </DockPanel>
+              <TextBox x:Name="UpdateAddress" TextChanged="UpdateAddressChanged" AutomationProperties.Name="{l10n:Text Update.SourceLabel}"
+                       AutomationProperties.AutomationId="UpdateAddress" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            </StackPanel>
+            <TextBlock Text="{l10n:Text Update.SourceHint}" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
     </TabControl>
     <TextBlock x:Name="Feedback" Grid.Row="2" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" MinHeight="22" Margin="0,12,0,12" AutomationProperties.AutomationId="SettingsFeedback" AutomationProperties.LiveSetting="Polite" />

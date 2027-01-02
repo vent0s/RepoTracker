@@ -1,7 +1,13 @@
+using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RepoTracker.Core.Localization;
+using RepoTracker.Desktop.ViewModels;
 using RepoTracker.Infrastructure.Runtime;
 
 namespace RepoTracker.Desktop.Windows;
@@ -17,10 +23,14 @@ internal sealed class TrayIcon : IDisposable
     private readonly DispatcherTimer retryTimer;
     private readonly uint taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private NotifyIconData data;
+    private nint normalIcon, alertIcon;
     private bool disposed, version4, menuOpen;
     private int attempts;
     private uint menuCommand;
     internal nint Handle => source.Handle;
+    internal nint CurrentIcon => data.Icon;
+    internal string Tooltip => data.Tip;
+    internal bool IsRegistered { get; private set; }
 
     public TrayIcon(MainWindow panel, SessionLog log)
     {
@@ -42,7 +52,51 @@ internal sealed class TrayIcon : IDisposable
         };
         retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         retryTimer.Tick += Retry;
+        panel.Model.PropertyChanged += ModelChanged;
         Register();
+    }
+
+    private void ModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (disposed || e.PropertyName != nameof(ShellViewModel.TrayAlerts) || retryTimer.IsEnabled) return;
+        var previous = (data.Icon, data.Tip);
+        ApplyAlerts();
+        if (previous == (data.Icon, data.Tip)) return;
+        if (data.Icon != 0 && Shell_NotifyIcon(1, ref data)) return; // NIM_MODIFY
+        // Explorer can disappear between a status update and its TaskbarCreated broadcast.
+        attempts = 0;
+        Register();
+    }
+
+    private void ApplyAlerts()
+    {
+        var alerts = panel.Model.TrayAlerts;
+        data.Icon = normalIcon;
+        data.Tip = "RepoTracker";
+        if (alerts.Count == 0) return;
+        if (alertIcon == 0)
+        {
+            alertIcon = CreateAlertIcon((ImageSource)panel.FindResource("TrayAlertIcon"));
+            if (alertIcon == 0) log.Write("tray.alert-icon.failed");
+        }
+        if (alertIcon != 0) data.Icon = alertIcon;
+        data.Tip = Text.Format("Tray.AlertTip", alerts.Count);
+        if (alerts.StaleCount > 0) data.Tip += Text.Format("Tray.StaleTip", alerts.StaleCount);
+    }
+
+    private static nint CreateAlertIcon(ImageSource image)
+    {
+        var size = Math.Max(16, GetSystemMetrics(49)); // SM_CXSMICON
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen()) drawing.DrawImage(image, new Rect(0, 0, size, size));
+        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        // A PNG frame is a native RT_ICON resource. Encode it once, entirely in memory.
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        return CreateIconFromResourceEx(png.GetBuffer(), (uint)png.Length, true, 0x00030000, size, size, 0);
     }
 
     private void Retry(object? sender, EventArgs e) => Register();
@@ -50,18 +104,21 @@ internal sealed class TrayIcon : IDisposable
     private void Register()
     {
         if (disposed) return;
+        IsRegistered = false;
         attempts++;
-        if (data.Icon == 0)
+        if (normalIcon == 0)
         {
             var window = new WindowInteropHelper(panel).Handle;
             var icon = SendMessage(window, 0x007F, 2, 0); // WM_GETICON / ICON_SMALL2
             if (icon == 0) icon = SendMessage(window, 0x007F, 0, 0); // ICON_SMALL
             if (icon == 0) icon = SendMessage(window, 0x007F, 1, 0); // ICON_BIG
-            data.Icon = CopyIcon(icon);
+            normalIcon = CopyIcon(icon);
         }
+        ApplyAlerts();
         // MODIFY also handles a duplicate TaskbarCreated message without adding another icon.
         if (data.Icon != 0 && (Shell_NotifyIcon(0, ref data) || Shell_NotifyIcon(1, ref data)))
         {
+            IsRegistered = true;
             version4 = Shell_NotifyIcon(4, ref data);
             retryTimer.Stop();
             log.Write("tray.registered");
@@ -154,13 +211,15 @@ internal sealed class TrayIcon : IDisposable
     {
         if (disposed) return;
         disposed = true;
+        panel.Model.PropertyChanged -= ModelChanged;
         retryTimer.Stop();
         retryTimer.Tick -= Retry;
         if (menuOpen) EndMenu();
         var removed = Shell_NotifyIcon(2, ref data);
         source.RemoveHook(WindowMessage);
         source.Dispose();
-        if (data.Icon != 0) DestroyIcon(data.Icon);
+        if (normalIcon != 0) DestroyIcon(normalIcon);
+        if (alertIcon != 0) DestroyIcon(alertIcon);
         log.Write(removed ? "tray.removed" : "tray.removal.failed");
     }
 
@@ -188,6 +247,8 @@ internal sealed class TrayIcon : IDisposable
     [DllImport("user32.dll")] private static extern nint SendMessage(nint hwnd, uint message, nint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern nint CopyIcon(nint icon);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] private static extern nint CreateIconFromResourceEx(byte[] bits, uint length, bool icon, uint version, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out NativePoint point);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);

@@ -362,6 +362,15 @@ public partial class MainWindow : Window
         var addChild = new MenuItem { Header = Text.Get("Repository.AddChildAction"), IsEnabled = Model.CanEdit };
         addChild.Click += (_, _) => Dispatcher.BeginInvoke(() => ShowRepositoryEntry(row.Repository));
         menu.Items.Add(addChild);
+        var mute = !row.TrayAlertMuted;
+        var alert = new MenuItem { Header = Text.Get(mute ? "Tray.MuteAction" : "Tray.RestoreAction"), IsEnabled = Model.CanEdit };
+        alert.Click += async (_, _) =>
+        {
+            await Model.ExecuteAsync(() => Model.Registry.SetTrayAlertMutedAsync(row.Id, mute, lifetime.Token),
+                Text.Format(mute ? "Tray.Muted" : "Tray.Restored", row.Name));
+            RestoreFocusAfterDialog(button);
+        };
+        menu.Items.Add(alert);
         menu.Items.Add(new Separator());
         var remove = new MenuItem { Header = Text.Get("Repository.RemoveMenu"), IsEnabled = Model.CanEdit };
         remove.Click += (_, _) => Dispatcher.BeginInvoke(() => ShowEntry(new(Text.Get("Repository.RemoveTitle"), Text.Format("Repository.RemoveDescription", row.Name),

@@ -27,6 +27,7 @@ Review the entire reachable history before publishing a new branch. Missing hist
 binary formats, invalid UTF-8 and scanner errors stop the audit. PNG and ICO pixels require manual review.
 Keep raw evidence and local logs outside Git. Review generated packages separately.
 
-Local hooks can be bypassed. CI runs after upload and cannot remove data from history.
+Local hooks can be bypassed. Review the outgoing commits locally before pushing.
+The previous [Windows workflow](.github/archive/ci.yml.disabled) is archived and does not run on push.
 If a check flags a value, replace it with an example and check every affected commit before pushing.
-Never paste the detected value into public issues or CI logs.
+Never paste the detected value into public issues or shared logs.

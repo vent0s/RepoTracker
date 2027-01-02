@@ -251,6 +251,35 @@ public sealed class RepositoryRegistryTests
     }
 
     [Fact]
+    public async Task TrayMuteFollowsIdentityAndOnlyPublishesAfterSuccessfulSave()
+    {
+        var store = new MemoryStore(new());
+        var registry = await Create(store);
+        var group = await registry.CreateGroupAsync("Work");
+        var repo = (await registry.AddAsync(@"E:\root", group)).Repository;
+        var linked = (await registry.AddAsync(@"E:\fixtures\linked", group)).Repository;
+        Assert.False(repo.TrayAlertMuted);
+        await registry.SetTrayAlertMutedAsync(repo.Id, true);
+        var saves = store.SaveCount;
+        await registry.SetTrayAlertMutedAsync(repo.Id, true);
+        Assert.Equal(saves, store.SaveCount);
+        await registry.MoveAsync(repo.Id, null);
+        await registry.RemoveAsync(repo.Id);
+        await Assert.ThrowsAsync<TrackerException>(() => registry.SetTrayAlertMutedAsync(repo.Id, false));
+        await registry.UndoRemoveAsync();
+        Assert.True(registry.State.Repositories.Single(item => item.Id == repo.Id).TrayAlertMuted);
+        Assert.False(registry.State.Repositories.Single(item => item.Id == linked.Id).TrayAlertMuted);
+        var before = registry.State;
+        store.Fail = true;
+        await Assert.ThrowsAsync<IOException>(() => registry.SetTrayAlertMutedAsync(repo.Id, false));
+        Assert.Same(before, registry.State);
+        Assert.Same(before, store.State);
+        store.Fail = false;
+        await registry.SetTrayAlertMutedAsync(repo.Id, false);
+        Assert.All((await Create(store)).State.Repositories, item => Assert.False(item.TrayAlertMuted));
+    }
+
+    [Fact]
     public async Task PreferenceMutationsSerializeAndPublishOnlyAfterDurableSave()
     {
         var store = new MemoryStore(new()); var registry = await Create(store);

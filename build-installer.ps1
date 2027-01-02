@@ -23,8 +23,11 @@ $compilerVersion = (& $compiler.FullName --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $compilerVersion -notmatch '^7\.1\.0(?:\s|$)') { throw "Inno Setup 7.1.0 is required; found $compilerVersion" }
 $output = Split-Path -Parent $package
 $list = Join-Path $output 'installer-files.sha256'
-$files | Sort-Object FullName | ForEach-Object {
-    '{0} *{1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash, [IO.Path]::GetRelativePath($package, $_.FullName)
+# Use the same culture-independent order as UpdateRegistration.WriteInventory.
+[string[]]$relativePaths = $files | ForEach-Object { [IO.Path]::GetRelativePath($package, $_.FullName) }
+[Array]::Sort($relativePaths, [StringComparer]::OrdinalIgnoreCase)
+$relativePaths | ForEach-Object {
+    '{0} *{1}' -f (Get-FileHash -LiteralPath (Join-Path $package $_) -Algorithm SHA256).Hash, $_
 } | Set-Content -LiteralPath $list -Encoding utf8BOM
 & $compiler.FullName /Qp "/DPayloadDir=$package" "/DReleaseVersion=$($manifest.Version)" "/DReleaseFileVersion=$($manifest.Version).0" "/DOutputDir=$output" "/DFileList=$list" (Join-Path $PSScriptRoot 'installer/RepoTracker.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }

@@ -16,6 +16,7 @@ RepoTracker is a Windows system tray app that keeps repository status within rea
 - Shows GitHub, GitLab, and custom host icons alongside branch and status indicators.
 - Organizes repositories into groups and expandable directory trees. Collapsed parents still show a summary of their tracked descendants.
 - Refreshes local status in the background; optional remote checks fetch updated information.
+- Shows an exclamation mark on the tray icon for uncommitted changes. You can mute individual repositories.
 - Opens repository folders and removes entries from the tracker without deleting repository files.
 - Offers dark and light themes, 100% / 125% / 150% interface scaling, and English / Simplified Chinese.
 
@@ -23,7 +24,7 @@ RepoTracker does not run commit, push, pull, or stash, or change your working fi
 
 ## Install
 
-Check [GitHub Releases](https://github.com/vent0s/RepoTracker/releases) for published Windows x64 builds. Until the first release is available, use the [source build instructions](#build-from-source).
+Download the Windows x64 installer or portable ZIP from [GitHub Releases](https://github.com/vent0s/RepoTracker/releases/latest). You can also [build from source](#build-from-source).
 
 | Download | Use it for |
 | --- | --- |
@@ -46,7 +47,17 @@ Current validation covers Windows 10 x64 on the development machine. Windows 11 
 
 The panel has no taskbar or Alt+Tab entry. If the tray icon is hidden, look in Windows' tray overflow menu and choose to keep it visible. Turn on **Keep open** if you want the panel to remain visible when another app gets focus. Use **Exit** to stop RepoTracker; collapsing the panel leaves it running.
 
-### Read the status
+### Tray alerts
+
+An amber **!** on the tray icon means at least one unmuted repository has uncommitted changes. Hover to see how many. Staged, unstaged, untracked and conflicted files all count, once per worktree. Commits ahead or behind alone never trigger an alert. If a check fails, the icon keeps any previously known changes and its tooltip counts pending rechecks.
+
+- Choose **More → Mute tray alerts** on a repository row. A muted bell appears beside its name. Use **Restore tray alerts** in the same menu to turn alerts back on.
+- Under **Settings → Tray alerts**, search by name or path and filter by **Active alerts** or **Muted**. Changes to **Mute** save automatically and update the icon immediately.
+- All repositories start with alerts enabled, including those inside collapsed groups or trees. Each worktree has its own setting. Muting leaves status checks, row indicators and child summaries intact.
+
+![Tray alert settings showing one active alert and one muted repository](doc/images/tray-alerts-en.png)
+
+### Read the list indicators
 
 | Indicator | Meaning |
 | --- | --- |
@@ -87,6 +98,12 @@ Open **Settings → Checks and window** to change local / remote check intervals
 </details>
 
 ## Update, data, and removal
+
+**Manual updates (0.6.1 and later)** are under **Settings → Software update**. Select **Check for updates** to read the signed index. Review the proposed version, file count and download size, then select **Download and restart**. Only changed files are downloaded. The app verifies the staged version, backs up affected files and tries to restore the previous installation if replacement or startup fails.
+
+Checks use the latest stable GitHub Release by default. For development, select **Local test** or enter a local directory or HTTPS base URL. A successful check saves that choice. Select **GitHub (default)** and check again to switch back. If a release changes the file layout, use the full package. See the [update guide](doc/增量更新.md) for publishing and recovery.
+
+![Manual software update settings showing the default GitHub source](doc/images/updates-en.png)
 
 **Installed version:** run a newer Setup to update the same installation directory. Your repository list and preferences are retained. There is no background update downloader. Uninstall through Windows Settings; external profile data and tracked repositories are retained.
 

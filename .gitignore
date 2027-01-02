@@ -33,6 +33,7 @@ tests/artifacts/
 *.pem
 *.key
 *.pfx
+*.dpapi
 *.p12
 *.snk
 *.kdbx

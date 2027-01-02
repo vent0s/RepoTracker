@@ -22,6 +22,10 @@ $target = 'https://github.com/vent0s/RepoTracker.git'
 $base = (git ls-remote --exit-code --heads $target refs/heads/main) -split '\s+' | Select-Object -First 1
 if ($LASTEXITCODE -or $base -notmatch '^[a-f0-9]{40}$') { throw '无法确认公开分支' }
 $tip = git rev-parse HEAD
+$workflows = git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml'
+if ($LASTEXITCODE -or $workflows) { throw '请先核对暂存区中的工作流文件，停止推送' }
+$workflows = git ls-tree -r --name-only $tip -- .github/workflows
+if ($LASTEXITCODE -or ($workflows -match '\.ya?ml$')) { throw '无法确认待推送提交已停用工作流' }
 git merge-base --is-ancestor $base $tip
 if ($LASTEXITCODE) { throw '先核对公开版本和本地历史的差异' }
 git log --oneline "$base..$tip"
@@ -35,8 +39,8 @@ git push --dry-run $target "${tip}:refs/heads/main"
 
 获得发布授权、审计和预演均通过后，使用同一提交号和目标执行普通快进推送，重新读取远端确认结果。若曾泄露密钥，优先撤销或轮换。历史清理需要单独规划，也无法收回外部克隆。
 
-## 自动检查和发行
+## 本机验证和发行
 
-[公开仓库 CI](https://github.com/vent0s/RepoTracker/actions/workflows/ci.yml) 使用标准 Windows 托管运行器，仅读取源码。推送到 main 和针对 main 的拉取请求会触发文本检查、锁定依赖恢复、Release 构建及非交互测试。外部贡献者的工作流需要维护者审批，审批前检查工作流和脚本的差异。
+原 Windows 工作流已[归档停用](../.github/archive/ci.yml.disabled)。推送和拉取请求不再自动执行这组检查。提交前在本机按[安全说明](../SECURITY.md)审计改动，按[开发与运行](开发与运行.md)复核构建和测试，并记录本次实际覆盖范围。
 
-在 main 上手动运行还会验证便携包构建。工作流不上传产物、不创建 tag 或 Release。正式发布前从干净的已审计提交重新构建，核对许可证、签名状态、兼容性、版本号、源码提交、SourceDirty 和 SHA-256，另行确认发行范围。
+需要验证便携包时，在本机运行 `./publish-win-x64.ps1 -PortableOnly`。正式发布前从干净的已审计提交重新构建，核对许可证、签名状态、兼容性、版本号、源码提交、SourceDirty 和 SHA-256，另行确认发行范围。

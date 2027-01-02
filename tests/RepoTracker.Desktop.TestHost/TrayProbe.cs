@@ -24,6 +24,7 @@ internal sealed partial class WindowProbe
         checks.Add("Real shell notification icon exists, including hidden startup; no taskbar entry.");
 
         await panel.Model.SetKeepExpandedAsync(true);
+        await CheckTrayAlerts(panel, tray, data);
         foreach (var notification in new[] { 0x400, 0x401 }) // NIN_SELECT and NIN_KEYSELECT
         {
             panel.CollapsePanel();

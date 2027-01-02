@@ -4,6 +4,7 @@ param(
     # An explicit compatibility build; omission requires the repository's pinned SDK.
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$SdkVersion,
     [switch]$PortableOnly,
+    [switch]$PublishLocalUpdates,
     [string]$CompilerPath = (Join-Path $PSScriptRoot '.local/installer-tools/inno-7.1.0/ISCC.exe')
 )
 
@@ -108,4 +109,8 @@ Write-Output "Package: $zip"
 Write-Output "SHA256: $hash"
 Write-Output "SDK: $actualSdk (pinned: $pinnedSdk); runtime: $runtimeVersion; unsigned local preview."
 if (!$PortableOnly) { & (Join-Path $projectRoot 'build-installer.ps1') -PackageDirectory $package -CompilerPath $CompilerPath }
+if ($PublishLocalUpdates) {
+    # Explicitly opt into changing the feed seen by this user's installed app. No network upload.
+    & (Join-Path $projectRoot 'tools/Publish-Update.ps1') -PackageDirectory $package -FeedDirectory (Join-Path $env:LOCALAPPDATA 'RepoTracker.Publisher/stable')
+}
 Write-Output "Packaging complete. Output directory: $run"

@@ -138,6 +138,14 @@ public sealed class RepositoryRegistry(IConfigurationStore store, IRepositoryLoc
                 : state with { Repositories = state.Repositories.Replace(repo, repo with { ChildrenCollapsed = collapsed }) };
         }, cancellationToken);
 
+    public Task SetTrayAlertMutedAsync(Guid repositoryId, bool muted, CancellationToken cancellationToken = default) =>
+        ChangeAsync(state =>
+        {
+            var repo = FindRepository(state, repositoryId);
+            return repo.TrayAlertMuted == muted ? state
+                : state with { Repositories = state.Repositories.Replace(repo, repo with { TrayAlertMuted = muted }) };
+        }, cancellationToken);
+
     public Task RevealAsync(Guid repositoryId, CancellationToken cancellationToken = default) =>
         ChangeAsync(state =>
         {

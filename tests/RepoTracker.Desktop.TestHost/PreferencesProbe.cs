@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using RepoTracker.Core.Tracking;
 using RepoTracker.Desktop.ViewModels;
 using RepoTracker.Desktop.Windows;
@@ -71,10 +72,14 @@ internal sealed partial class WindowProbe
                 ((ComboBox)dialog.FindName("ThemeChoice")).SelectedIndex = 1;
                 ((ComboBox)dialog.FindName("ScaleChoice")).SelectedIndex = 1;
                 await Save();
+                // Let the scale change finish arranging the dialog before testing actual Tab navigation.
+                await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+                if (!dialog.IsActive) await FocusOwnWindow(new WindowInteropHelper(dialog).Handle);
                 Box("LocalInterval").Focus();
+                await WaitFor(() => Box("LocalInterval").IsKeyboardFocused);
                 Require(new TextBoxAutomationPeer(Box("LocalInterval")).GetName().Contains("秒"), "Numeric field lacks an accessible name.");
                 SendKey(dialog, 0x09);
-                await Task.Delay(80);
+                await Dispatcher.Yield(DispatcherPriority.ContextIdle);
                 Require(Box("RemoteInterval").IsKeyboardFocused, "Tab did not navigate to the next field.");
                 SendKey(dialog, 0x1B);
                 await WaitFor(() => !dialog.IsVisible);

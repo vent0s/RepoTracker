@@ -10,7 +10,10 @@ namespace RepoTracker.Desktop.ViewModels;
 
 public sealed class RepositoryRow(TrackedRepository repository) : ObservableObject
 {
-    public TrackedRepository Repository { get; set; } = repository;
+    public TrackedRepository Repository { get; private set; } = repository;
+    public bool TrayAlertMuted => Repository.TrayAlertMuted;
+    public bool HasTrayAlert => TrayAlertSummary.Includes(Repository, Status);
+    public string MuteAccessibleName => Text.Format("Tray.MuteAccessible", Name, Path);
     public Guid? ParentId { get; private set; }
     public int Depth { get; private set; }
     public int DescendantCount { get; private set; }
@@ -49,6 +52,9 @@ public sealed class RepositoryRow(TrackedRepository repository) : ObservableObje
     public System.Windows.Thickness TreePadding => new(6 + Depth * 20, 0, 22, 0);
     public void ApplyHierarchy(RepositoryTreeRow row)
     {
+        var wasMuted = TrayAlertMuted;
+        Repository = row.Repository;
+        if (wasMuted != TrayAlertMuted) { Notify(nameof(TrayAlertMuted)); Notify(nameof(HasTrayAlert)); }
         ParentId = row.ParentId; Depth = row.Depth; DescendantCount = row.DescendantCount; DisplayPath = row.DisplayPath;
         foreach (var property in new[] { nameof(ParentId), nameof(Depth), nameof(DescendantCount), nameof(DisplayPath), nameof(HasChildren),
             nameof(IsExpanded), nameof(ExpansionGlyph), nameof(ChildrenText), nameof(ChildrenLabel), nameof(ExpansionAccessibleName), nameof(TreePadding) }) Notify(property);
@@ -145,7 +151,9 @@ public sealed class RepositoryRow(TrackedRepository repository) : ObservableObje
     public void Apply(StatusSnapshot status)
     {
         if (status == Status) return;
+        var alerted = HasTrayAlert;
         Status = status;
+        if (alerted != HasTrayAlert) Notify(nameof(HasTrayAlert));
         foreach (var property in new[] { nameof(Status), nameof(BranchText), nameof(BranchDetail), nameof(StatusText), nameof(ComparisonText), nameof(FreshnessText), nameof(StatusTone), nameof(StatusTooltip), nameof(StatusBadges) }) Notify(property);
     }
 }
@@ -161,6 +169,7 @@ public sealed class ShellViewModel : ObservableObject
     private bool keepExpanded;
     private bool busy;
     private bool managingGroups;
+    private TrayAlertSummary trayAlerts;
     private string notice = Text.Get("Repository.Loading");
     private IReadOnlyList<GroupRow> groups = [];
     private Guid? highlightedId;
@@ -177,6 +186,17 @@ public sealed class ShellViewModel : ObservableObject
     public bool CanEdit => Registry.CanWrite && !IsBusy;
     public bool CanUndo => Registry.CanUndo && !IsBusy;
     public int RepositoryCount => Registry.State.Repositories.Length;
+    public TrayAlertSummary TrayAlerts
+    {
+        get => trayAlerts;
+        private set
+        {
+            if (value == trayAlerts) return;
+            trayAlerts = value;
+            Notify(); Notify(nameof(TrayAlertCounts));
+        }
+    }
+    public string TrayAlertCounts => Text.Format("Tray.Counts", TrayAlerts.Count, TrayAlerts.MutedCount);
     public double RepositoryListMinWidth => 620 + (rows.Count == 0 ? 0 : rows.Values.Max(row => row.Depth)) * 16;
     public bool RemoteEnabled => Registry.State.RemoteEnabled;
     public string RemoteSummary => RemoteEnabled ? Text.Format("Remote.EnabledSummary", Registry.State.Preferences.RemoteIntervalMinutes) : Text.Get("Remote.DisabledSummary");
@@ -232,7 +252,7 @@ public sealed class ShellViewModel : ObservableObject
         foreach (var repo in state.Repositories)
         {
             if (!rows.TryGetValue(repo.Id, out var row)) rows.Add(repo.Id, row = new(repo));
-            row.Repository = repo; row.IsHighlighted = repo.Id == highlightedId;
+            row.IsHighlighted = repo.Id == highlightedId;
         }
         hierarchy = RepositoryHierarchy.Build(state.Repositories);
         foreach (var item in hierarchy) rows[item.Repository.Id].ApplyHierarchy(item);
@@ -260,6 +280,7 @@ public sealed class ShellViewModel : ObservableObject
             row.ApplyRemote(remoteStatuses.GetValueOrDefault(row.Id) ?? new(), RemoteEnabled, Registry.State.Sources);
         }
         foreach (var (id, summary) in DescendantStatus.Build(hierarchy, statuses)) rows[id].ApplyDescendants(summary);
+        TrayAlerts = TrayAlertSummary.Build(Registry.State.Repositories, statuses);
         Notify(nameof(LocalCheckSummary));
         Notify(nameof(RemoteSummary)); Notify(nameof(RemoteEnabled));
     }

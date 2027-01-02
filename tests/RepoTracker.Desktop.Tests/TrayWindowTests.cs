@@ -41,6 +41,9 @@ public sealed class TrayWindowTests(ITestOutputHelper output)
         Assert.True(process.ExitCode == 0, details);
         Assert.True(File.Exists(report), details);
         Assert.True(File.Exists(Path.Combine(run, "tray-settings.png")));
+        Assert.True(File.Exists(Path.Combine(run, "tray-alerts.png")));
+        Assert.NotEqual(await File.ReadAllBytesAsync(Path.Combine(run, "tray-normal.png")),
+            await File.ReadAllBytesAsync(Path.Combine(run, "tray-alert.png")));
         var logs = Directory.GetFiles(Path.Combine(run, "profile", "logs"), "*.log");
         Assert.Contains(logs, file => File.ReadAllText(file).Contains("tray.removed"));
         Assert.Contains(logs, file => File.ReadAllText(file).Contains("application.stopped"));

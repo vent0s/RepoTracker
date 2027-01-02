@@ -9,7 +9,7 @@ using RepoTracker.Tests.Shared;
 namespace RepoTracker.Desktop.TestHost;
 
 // Drives the published apphost through out-of-process UI Automation; never substitutes TestHost for the product.
-internal static class PackageProbe
+internal static partial class PackageProbe
 {
     private static string phasePath = "";
     public static int Run(string originalExe, string relocatedExe, string evidenceDirectory)
@@ -25,7 +25,7 @@ internal static class PackageProbe
         {
             Require(!Directory.Exists(profile), "Package probe requires a new isolated profile.");
             child = Start(originalExe, profile);
-            var panel = Panel(child);
+            var panel = Panel(child, profile);
             WaitForTrayEvent(profile, "tray.registered", 1);
             var expected = RepoTracker.Core.Localization.Text.ResolveCulture("system", CultureInfo.CurrentUICulture).Name == "zh-Hans" ? "窗口设置" : "Settings";
             var actualName = ById(panel, "Settings").Current.Name;
@@ -38,7 +38,7 @@ internal static class PackageProbe
             CheckDisplays(panel, displays);
             checks.Add("Published window moved across every attached physical monitor; work-area bounds and actual window DPI recorded.");
             Require(ReadState(statePath).GetProperty("preferences").GetProperty("language").GetString() == "system", "Default language was not persisted as system.");
-            SaveLanguage(child, panel, "English", "en", statePath);
+            SaveLanguage(panel, "English", "en", statePath);
             Stop(child); child.Dispose(); child = null;
             WaitForTrayEvent(profile, "tray.removed", 1);
             checks.Add("Fresh extracted apphost: system display language, external profile/log creation, UI save and graceful exit.");
@@ -52,22 +52,11 @@ internal static class PackageProbe
             var head = File.ReadAllText(Path.Combine(repository, ".git", "HEAD"));
             var keep = File.ReadAllBytes(Path.Combine(repository, "keep.txt"));
             child = Start(originalExe, profile);
-            panel = Panel(child);
+            panel = Panel(child, profile);
             WaitForTrayEvent(profile, "tray.registered", 2);
             Require(ById(panel, "Settings").Current.Name == "Settings", "Saved English override was not loaded.");
-            Phase("Add repository through the published window");
-            Invoke(ById(panel, "ChooseFolder"));
-            var entry = OwnedDialog(panel, "EntryDialog");
-            ((ValuePattern)ById(entry, "EntryText").GetCurrentPattern(ValuePattern.Pattern)).SetValue(repository);
-            Invoke(ById(entry, "Submit"));
-            Wait(() => panel.Current.IsEnabled && ReadState(statePath).GetProperty("repositories").GetArrayLength() == 1,
-                "Packaged Add imports only the selected root");
-            Invoke(ById(panel, "ChooseFolder"));
-            entry = OwnedDialog(panel, "EntryDialog");
-            ((ValuePattern)ById(entry, "EntryText").GetCurrentPattern(ValuePattern.Pattern)).SetValue(nested);
-            Invoke(ById(entry, "Submit"));
-            Wait(() => panel.Current.IsEnabled && ReadState(statePath).GetProperty("repositories").GetArrayLength() == 2,
-                "Packaged parent and child imported through Add");
+            AddRepository(panel, repository, statePath, 1);
+            AddRepository(panel, nested, statePath, 2);
             checks.Add("Published Add imports only the entered root; manually adding its nested repository creates the hierarchy.");
             Wait(() => HasText(panel, "Detached HEAD") && HasText(panel, "Modified") && HasText(panel, "发布 fixture"), "Packaged real Git status");
             Require(HasText(panel, "子仓库 nested"), "Packaged new child was not visible.");
@@ -81,12 +70,14 @@ internal static class PackageProbe
             Wait(() => !HasText(panel, "子仓库 nested") && ReadState(statePath).GetProperty("repositories")[0].GetProperty("childrenCollapsed").GetBoolean(),
                 "Packaged tree collapsed and saved");
             checks.Add("Published nested repository tree: stored collapsed state, real expand/collapse UI commands, child visibility and atomic persistence.");
+            CheckTraySettings(panel, statePath, mute: true);
+            checks.Add("Published tray settings list includes both modified worktrees in a collapsed tree. UI Automation muted exactly one.");
             using (var secondary = Start(originalExe, profile, minimized: true))
             {
                 Require(secondary.WaitForExit(10000) && secondary.ExitCode == 0 && !child.HasExited,
                     "Packaged secondary instance did not exit cleanly.");
             }
-            SaveLanguage(child, panel, "简体中文", "zh-Hans", statePath);
+            SaveLanguage(panel, "简体中文", "zh-Hans", statePath);
             Stop(child); child.Dispose(); child = null;
             WaitForTrayEvent(profile, "tray.removed", 2);
             checks.Add("Restart: English resources, preserved settings, same-profile single instance, Chinese override saved through UI.");
@@ -97,10 +88,12 @@ internal static class PackageProbe
             Require(!IsWindowVisible(FindPanelHandle(child)), "Packaged --minimized startup did not remain hidden.");
             using (var secondary = Start(relocatedExe, profile))
                 Require(secondary.WaitForExit(10000) && secondary.ExitCode == 0, "Repeated launch did not restore hidden packaged app.");
-            panel = Panel(child);
+            panel = Panel(child, profile);
             Require(ById(panel, "Settings").Current.Name == "窗口设置", "Chinese satellite resources were not loaded after relocation.");
             Wait(() => HasText(panel, "分离 HEAD") && HasText(panel, "有修改") && HasText(panel, "发布 fixture"), "Relocated Chinese Git status");
             Require(!HasText(panel, "子仓库 nested"), "Relocation lost nested collapse state.");
+            CheckTraySettings(panel, statePath, mute: false);
+            checks.Add("Chinese tray settings restored one active alert and one muted repository after relocation and minimized startup.");
             CheckModules(child, relocatedExe, modules);
             Stop(child); child.Dispose(); child = null;
             WaitForTrayEvent(profile, "tray.removed", 3);
@@ -184,15 +177,33 @@ internal static class PackageProbe
         return panel;
     }
 
-    private static AutomationElement Panel(Process process)
+    private static AutomationElement Panel(Process process, string profile)
     {
-        var panel = FindPanel(process);
-        Wait(() => IsWindowVisible(panel.Current.NativeWindowHandle), "Published panel visible after launch or IPC");
-        Phase("Restore published main window");
-        ((WindowPattern)panel.GetCurrentPattern(WindowPattern.Pattern)).SetWindowVisualState(WindowVisualState.Normal);
-        Phase("Focus published main window");
-        SetForegroundWindow(panel.Current.NativeWindowHandle);
-        Wait(() => FindById(panel, "Settings") is { Current.IsEnabled: true }, "Initialized main window");
+        var handle = FindPanelHandle(process);
+        Wait(() => IsWindowVisible(handle), "Published panel visible after launch or IPC");
+        Phase("Focus published main window and wait for the WPF automation provider");
+        SetForegroundWindow(handle);
+        AutomationElement? panel = null;
+        var restored = false;
+        Wait(() =>
+        {
+            Require(!process.HasExited, "Published app stopped during initial activation.");
+            // A fresh profile auto-hides on focus loss. Use the normal single-instance command
+            // once if the desktop took focus before we could pin the panel.
+            if (!IsWindowVisible(handle))
+            {
+                if (restored) return false;
+                restored = true;
+                Phase("Reactivate collapsed test panel through its isolated profile");
+                using var secondary = Start(process.StartInfo.FileName, profile);
+                Require(secondary.WaitForExit(10000) && secondary.ExitCode == 0, "Could not reactivate the test panel.");
+                return false;
+            }
+            panel = AutomationElement.FromHandle(handle);
+            return panel.Current.AutomationId == "MainPanel" && FindById(panel, "Settings") is { Current.IsEnabled: true };
+        }, "Initialized main window");
+        Require(((WindowPattern)panel!.GetCurrentPattern(WindowPattern.Pattern)).Current.WindowVisualState == WindowVisualState.Normal,
+            "Published main panel is not in its normal window state.");
         return panel;
     }
 
@@ -209,22 +220,62 @@ internal static class PackageProbe
         return dialog!;
     }
 
-    private static void SaveLanguage(Process process, AutomationElement panel, string choice, string code, string statePath)
+    private static void AddRepository(AutomationElement panel, string path, string statePath, int expectedCount)
+    {
+        Phase("Add repository through the published window: " + expectedCount);
+        Invoke(ById(panel, "ChooseFolder"));
+        var entry = OwnedDialog(panel, "EntryDialog");
+        var handle = (nint)entry.Current.NativeWindowHandle;
+        ((ValuePattern)ById(entry, "EntryText").GetCurrentPattern(ValuePattern.Pattern)).SetValue(path);
+        Invoke(ById(entry, "Submit"));
+        Wait(() => !IsWindowVisible(handle) && FindById(panel, "ChooseFolder") is { Current.IsEnabled: true },
+            "Packaged Add dialog closed");
+        Require(ReadState(statePath).GetProperty("repositories").GetArrayLength() == expectedCount,
+            "Packaged Add must import only the selected root.");
+    }
+
+    private static void CheckTraySettings(AutomationElement panel, string statePath, bool mute)
+    {
+        Phase("Inspect published tray settings");
+        Invoke(ById(panel, "Settings"));
+        var settings = OwnedDialog(panel, "WindowSettings");
+        var tab = ById(settings, "TrayAlertsTab");
+        ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Wait(() => FindById(settings, "MuteTrayAlert") is { Current.IsEnabled: true }, "Tray list ready");
+        var switches = settings.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "MuteTrayAlert"))
+            .Cast<AutomationElement>().Select(box => (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern)).ToArray();
+        Require(switches.Length == 2, "Tray list hid a collapsed child.");
+        if (mute)
+        {
+            Wait(() => HasText(settings, "Active alerts (2) · Muted repositories (0)"), "Both uncommitted changes detected");
+            switches[0].Toggle();
+            Wait(() => HasText(settings, "Active alerts (1) · Muted repositories (1)"), "Live alert count after mute");
+        }
+        else Wait(() => HasText(settings, "正在提醒 1 · 已豁免 1"), "Localized tray counts after restart");
+        Require(switches.Count(box => box.Current.ToggleState == ToggleState.On) == 1 &&
+            ReadState(statePath).GetProperty("repositories").EnumerateArray().Count(repo => repo.GetProperty("trayAlertMuted").GetBoolean()) == 1,
+            "Tray checkbox and saved mute state differ.");
+        CloseSettings(panel, settings, "MuteTrayAlert");
+    }
+
+    private static void CloseSettings(AutomationElement panel, AutomationElement settings, string activeControl)
+    {
+        // The profile reaches disk before the UI continuation re-enables the dialog.
+        // A premature WM_CLOSE is intentionally rejected while a save is in flight.
+        var handle = (nint)settings.Current.NativeWindowHandle;
+        Wait(() => FindById(settings, activeControl) is { Current.IsEnabled: true }, "Settings save complete");
+        ((WindowPattern)settings.GetCurrentPattern(WindowPattern.Pattern)).Close();
+        Wait(() => !IsWindowVisible(handle) && FindById(panel, "Settings") is { Current.IsEnabled: true }, "Settings dialog closed");
+    }
+
+    private static void SaveLanguage(AutomationElement panel, string choice, string code, string statePath)
     {
         Phase("Open settings: " + code);
         Invoke(ById(panel, "Settings"));
-        AutomationElement? settings = null;
         Phase("Find owned settings window: " + code);
-        Wait(() =>
-        {
-            var owner = (nint)panel.Current.NativeWindowHandle;
-            var popup = GetWindow(owner, 6); // GW_ENABLEDPOPUP: only this product window's active owned dialog.
-            settings = popup == 0 || popup == owner ? null : AutomationElement.FromHandle(popup);
-            if (settings?.Current.AutomationId != "WindowSettings") settings = null;
-            return settings is not null;
-        }, "Settings window");
+        var settings = OwnedDialog(panel, "WindowSettings");
         Phase("Expand language choices: " + code);
-        var combo = ById(settings!, "LanguageChoice");
+        var combo = ById(settings, "LanguageChoice");
         ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         Phase("Find language choice: " + code);
         var item = combo.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, choice))
@@ -234,11 +285,10 @@ internal static class PackageProbe
         Phase("Collapse language choices: " + code);
         ((ExpandCollapsePattern)combo.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Collapse();
         Phase("Save language: " + code);
-        Invoke(ById(settings!, "SaveLanguage"));
+        Invoke(ById(settings, "SaveLanguage"));
         Wait(() => ReadState(statePath).GetProperty("preferences").GetProperty("language").GetString() == code, "Language save");
         Phase("Close settings: " + code);
-        ((WindowPattern)settings!.GetCurrentPattern(WindowPattern.Pattern)).Close();
-        Wait(() => panel.Current.IsEnabled, "Settings close");
+        CloseSettings(panel, settings, "SaveLanguage");
     }
 
     private static void CheckModules(Process process, string executable, List<object> modules)
@@ -288,7 +338,8 @@ internal static class PackageProbe
         Phase("Graceful exit");
         Wait(() => panel.Current.IsEnabled, "Main window ready to close");
         ((WindowPattern)panel.GetCurrentPattern(WindowPattern.Pattern)).Close();
-        Require(process.WaitForExit(15000) && process.ExitCode == 0, "Published app failed to exit cleanly.");
+        Require(process.WaitForExit(15000), "Published app did not close within 15 seconds.");
+        Require(process.ExitCode == 0, "Published app exit code: " + process.ExitCode);
     }
     private static JsonElement ReadState(string path)
     {

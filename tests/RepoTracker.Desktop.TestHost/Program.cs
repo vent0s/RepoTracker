@@ -55,6 +55,8 @@ internal static class Program
         if (args.Length == 4 && args[0] == "--package-probe")
             // External UI Automation needs a background MTA thread, not this WPF STA entry point.
             return Task.Run(() => PackageProbe.Run(args[1], args[2], args[3])).GetAwaiter().GetResult();
+        if (args.Length == 4 && args[0] == "--update-ui-probe")
+            return Task.Run(() => PackageProbe.CheckUpdateWindow(args[1], args[2], args[3])).GetAwaiter().GetResult();
         if (args.Length == 2 && args[0] == "--performance-writer")
             return Performance.PerformanceFixture.WriteChangesAsync(args[1]).GetAwaiter().GetResult();
         if (Environment.GetEnvironmentVariable("REPOTRACKER_PERFORMANCE") is { } performance)

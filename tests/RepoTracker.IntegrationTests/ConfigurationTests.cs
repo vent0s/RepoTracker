@@ -46,6 +46,26 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
+    public async Task TrayAlertsDefaultOnInExistingProfilesAndMuteSurvivesRestart()
+    {
+        var area = new TestWorkspace();
+        var state = Sample();
+        var json = JsonSerializer.SerializeToNode(state, Json)!;
+        json["repositories"]![0]!.AsObject().Remove("trayAlertMuted");
+        await File.WriteAllTextAsync(Path.Combine(area.Root, "state.json"), json.ToJsonString());
+        var store = new JsonConfigurationStore(area.Root);
+        var loaded = await store.LoadAsync();
+        Assert.True(loaded.CanWrite);
+        Assert.Equal(state.Repositories[0], Assert.Single(loaded.State.Repositories));
+        var muted = loaded.State with { Repositories = [loaded.State.Repositories[0] with { TrayAlertMuted = true }] };
+        await store.SaveAsync(muted, loaded.Revision);
+        var reloaded = await new JsonConfigurationStore(area.Root).LoadAsync();
+        Assert.True(reloaded.CanWrite);
+        Assert.Equal(muted.Repositories[0], Assert.Single(reloaded.State.Repositories));
+        Assert.True(Assert.Single(reloaded.State.Groups).Collapsed);
+    }
+
+    [Fact]
     public async Task LegacyWithoutGroupsAndUnknownGroupIdFallBackWithoutLosingRepositories()
     {
         var area = new TestWorkspace(); var state = Sample();

@@ -62,7 +62,7 @@ internal static class ReadmeScreenshots
                 Repo(@"E:\Projects\atlas", "atlas", work),
                 Repo(@"E:\Projects\atlas\packages\api", "api", work),
                 Repo(@"E:\Projects\atlas\packages\web", "web", work),
-                Repo(@"E:\Projects\design-system", "design-system", work),
+                Repo(@"E:\Projects\design-system", "design-system", work) with { TrayAlertMuted = true },
                 Repo(@"E:\Projects\dotfiles", "dotfiles", personal),
                 Repo(@"E:\Projects\notes", "notes", null)
             ],
@@ -109,13 +109,21 @@ internal static class ReadmeScreenshots
             {
                 ((ScrollViewer)settings.FindName("CheckScroll")).ScrollToTop();
                 await Save(settings, output, $"settings-{language}.png");
+                var tabs = (TabControl)settings.FindName("Tabs");
+                tabs.SelectedItem = tabs.Items.OfType<TabItem>().Single(item =>
+                    System.Windows.Automation.AutomationProperties.GetAutomationId(item) == "TrayAlertsTab");
+                await Save(settings, output, $"tray-alerts-{language}.png");
+                tabs.SelectedItem = settings.FindName("UpdatesTab");
+                await settings.Dispatcher.InvokeAsync(() =>
+                    ((TextBox)settings.FindName("UpdateAddress")).Text = Infrastructure.Updates.UpdateClient.ReleaseSource, DispatcherPriority.ApplicationIdle);
+                await Save(settings, output, $"updates-{language}.png");
             }
             finally { settings.Close(); }
         }, DispatcherPriority.ApplicationIdle).Task;
         panel.ShowSettings();
         await await settingsCapture;
         File.WriteAllText(Path.Combine(output, "capture.txt"),
-            $"Production WPF windows; language={language}; 6 fictional repositories; remote checks off; 4 PNG files.\n");
+            $"Production WPF windows; language={language}; 6 fictional repositories; remote checks off; 6 PNG files.\n");
         panel.Close();
     }
 

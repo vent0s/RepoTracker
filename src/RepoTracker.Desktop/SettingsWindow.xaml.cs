@@ -2,6 +2,7 @@ using RepoTracker.Core.Localization;
 using System.Windows;
 using System.Collections.Immutable;
 using System.Windows.Controls;
+using System.Windows.Data;
 using RepoTracker.Core.Sources;
 using RepoTracker.Core.Tracking;
 using RepoTracker.Desktop.ViewModels;
@@ -12,6 +13,7 @@ public partial class SettingsWindow : Window
 {
     private ShellViewModel Model => (ShellViewModel)DataContext;
     private Guid draftId = Guid.NewGuid();
+    private ListCollectionView? trayView;
     private bool saving;
     public SettingsWindow()
     {
@@ -32,6 +34,46 @@ public partial class SettingsWindow : Window
     }
     private void ReloadRules() => RuleList.ItemsSource = Model.Registry.State.Sources;
     private void Finish(object sender, RoutedEventArgs e) => Close();
+
+    private void LoadTrayAlerts(object sender, RoutedEventArgs e)
+    {
+        if (trayView is not null) return;
+        // The modal dialog keeps the same row instances as the panel, including collapsed worktrees.
+        var rows = Model.Groups.SelectMany(group => group.Repositories)
+            .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(row => row.Path).ToList();
+        trayView = new ListCollectionView(rows) { Filter = MatchesTrayFilter };
+        trayView.LiveFilteringProperties.Add(nameof(RepositoryRow.HasTrayAlert));
+        trayView.LiveFilteringProperties.Add(nameof(RepositoryRow.TrayAlertMuted));
+        trayView.IsLiveFiltering = true;
+        TrayRepositories.ItemsSource = trayView;
+    }
+
+    private bool MatchesTrayFilter(object item)
+    {
+        var row = (RepositoryRow)item;
+        var search = TraySearch.Text.Trim();
+        return (TrayFilter.SelectedIndex switch { 1 => row.HasTrayAlert, 2 => row.TrayAlertMuted, _ => true }) &&
+            (row.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || row.Path.Contains(search, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void FilterTrayAlerts(object sender, RoutedEventArgs e)
+    {
+        if (trayView is null) return;
+        trayView.Refresh();
+        TrayScroll.ScrollToTop();
+    }
+
+    private async void ToggleTrayAlert(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: RepositoryRow row, IsLoaded: true } box) return;
+        var muted = box.IsChecked == true;
+        if (muted == row.TrayAlertMuted) return;
+        await SaveAsync(() => Model.Registry.SetTrayAlertMutedAsync(row.Id, muted),
+            Text.Format(muted ? "Tray.Muted" : "Tray.Restored", row.Name));
+        // A failed write leaves the published preference unchanged.
+        box.GetBindingExpression(CheckBox.IsCheckedProperty)?.UpdateTarget();
+    }
+
     private async void SaveLanguage(object sender, RoutedEventArgs e)
     {
         var language = LanguageChoice.SelectedIndex switch { 0 => Text.SystemLanguage, 1 => "zh-Hans", 2 => "en", _ => "" };

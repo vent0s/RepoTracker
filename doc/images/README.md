@@ -25,12 +25,12 @@ foreach ($language in @('en', 'zh-Hans')) {
     if ($captureProcess.ExitCode -ne 0) {
         throw "Screenshot capture failed: $captureOutput/error.txt"
     }
-    foreach ($name in @('main', 'main-light', 'add-repository', 'settings')) {
+    foreach ($name in @('main', 'main-light', 'add-repository', 'settings', 'tray-alerts', 'updates')) {
         Copy-Item -LiteralPath (Join-Path $captureOutput "$name-$language.png") -Destination 'doc/images/'
     }
 }
 ```
 
-Review all eight images before committing them. Main panels show six fictional repositories, including two children; settings show language and appearance controls. Screenshots use 100% app scaling and omit the operating system's window frame. Do not substitute an image of a personal profile or use these renders as physical DPI / Windows compatibility evidence.
+Review all twelve images before committing them. Main panels show six fictional repositories, including two children and one muted project. Settings show language, appearance, the tray alert list and the default GitHub update source. The capture never checks that source. Screenshots use 100% app scaling and omit the operating system's window frame. Do not substitute an image of a personal profile or use these renders as physical DPI / Windows compatibility evidence.
 
 The English [README](../../README.md) and [Chinese translation](../../README.zh-CN.md) should cover the same behavior and link to the corresponding language's images.

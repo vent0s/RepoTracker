@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using RepoTracker.Desktop.Windows;
 using RepoTracker.Infrastructure.Runtime;
+using RepoTracker.Infrastructure.Updates;
 using RepoTracker.Core.Tracking;
 using RepoTracker.Infrastructure.Configuration;
 using RepoTracker.Infrastructure.Git;
@@ -20,6 +21,8 @@ public partial class App : Application
     private RemoteScheduler? remoteScheduler;
     private InstallationSession? installation;
     internal TrayIcon? TrayIcon { get; private set; }
+    internal string? ProfilePath { get; private set; }
+    internal string? UpdateOutcome { get; private set; }
     // Only the in-process test host can opt out; the shipped app always has its tray entry.
     internal bool EnableTrayIcon { get; init; } = true;
     internal string? ShellAppId { get; init; }
@@ -28,11 +31,23 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (UpdateAgent.IsHelper)
+        {
+            var exit = UpdateAgent.Run(e.Args);
+            if (exit == UpdateAgent.IncompleteRollback)
+                MessageBox.Show(Text.Get("Update.Error.Rollback") + Environment.NewLine +
+                    Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "backup")),
+                    "RepoTracker", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(exit);
+            return;
+        }
+        if (UpdateAgent.IsBusy) { Shutdown(2); return; }
+        var trial = UpdateAgent.IsStartingUpdate;
         var systemDisplayCulture = CultureInfo.CurrentUICulture;
         try
         {
             var options = StartupOptions.Parse(e.Args);
-            var profile = options.Profile;
+            var profile = ProfilePath = options.Profile;
             var identity = InstanceIdentity.ForProfile(profile);
             log = new SessionLog(profile);
             // Profile isolation belongs to the mutex/pipe, not the shell's application identity.
@@ -40,6 +55,7 @@ public partial class App : Application
             instance = new SingleInstance(identity);
             if (!instance.IsPrimary)
             {
+                if (trial) { Shutdown(2); return; }
                 if (options.Minimized) { log.Write("secondary.startup.ignored"); Shutdown(); return; }
                 var activated = await instance.ActivatePrimaryAsync(TimeSpan.FromSeconds(5));
                 log.Write(activated ? "secondary.activation.sent" : "secondary.activation.failed");
@@ -52,6 +68,7 @@ public partial class App : Application
 
             var registry = new RepositoryRegistry(new JsonConfigurationStore(profile), new GitRepositoryLocator(new GitProcess()), new FolderLauncher());
             await registry.InitializeAsync();
+            if (trial && !registry.CanWrite) { Shutdown(2); return; }
             var displayCulture = Text.SelectLanguage(registry.State.Preferences.Language, systemDisplayCulture);
             CultureInfo.DefaultThreadCurrentUICulture = displayCulture;
             CultureInfo.CurrentUICulture = displayCulture;
@@ -73,7 +90,7 @@ public partial class App : Application
                 log.Write("primary.activation.received");
                 window.RestorePanel();
             }));
-            if (options.Minimized)
+            if (options.Minimized || trial)
             {
                 // Create the native handle and icon without ever showing a startup window.
                 window.ShowActivated = false;
@@ -82,11 +99,20 @@ public partial class App : Application
             else window.Show();
             if (EnableTrayIcon) TrayIcon = new TrayIcon(window, log);
             else log.Write("tray.disabled-by-host");
+            if (trial)
+            {
+                await window.Initialization;
+                if (TrayIcon?.IsRegistered != true || !registry.CanWrite) { Shutdown(2); return; }
+            }
+            UpdateOutcome = UpdateAgent.ConfirmStartup();
+            if (UpdateOutcome != null) window.Model.Notice = Text.Get(UpdateOutcome);
+            if (trial && !options.Minimized) window.RestorePanel();
             log.Write("application.started");
         }
-        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException || trial)
         {
             log?.Write("application.start.failed:" + error.GetType().Name);
+            if (trial) { Shutdown(1); return; }
             MessageBox.Show(Text.Get("App.StartFailed"), "RepoTracker",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);

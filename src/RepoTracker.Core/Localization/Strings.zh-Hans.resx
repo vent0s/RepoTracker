@@ -46,7 +46,7 @@
   <data name="App.AlreadyRunning" xml:space="preserve"><value>RepoTracker 已在运行，但未能唤醒窗口。请从右下角托盘打开已有窗口，并确认两个进程的权限级别相同。</value></data>
   <data name="App.StartFailed" xml:space="preserve"><value>无法启动 RepoTracker。请检查启动参数和用户目录权限。</value></data>
   <data name="Repository.Open" xml:space="preserve"><value>打开目录</value></data>
-  <data name="Repository.ActionsHint" xml:space="preserve"><value>移动分组 / 移除跟踪</value></data>
+  <data name="Repository.ActionsHint" xml:space="preserve"><value>移动分组、添加子仓库、管理托盘提醒或移除跟踪</value></data>
   <data name="Action.Rename" xml:space="preserve"><value>改名</value></data>
   <data name="Action.Delete" xml:space="preserve"><value>删除</value></data>
   <data name="Group.Empty" xml:space="preserve"><value>此分组暂无仓库</value></data>
@@ -133,6 +133,26 @@
   <data name="Startup.Toggle" xml:space="preserve"><value>登录 Windows 时启动</value></data>
   <data name="Startup.Help" xml:space="preserve"><value>默认关闭，需在每台电脑上单独开启，修改自动保存。登录启动时仅显示托盘图标，点击托盘展开。移动程序目录后需重新开启。</value></data>
   <data name="Tray.Open" xml:space="preserve"><value>打开 RepoTracker</value></data>
+  <data name="Tray.AlertTip" xml:space="preserve"><value>RepoTracker · {0} 个仓库有未提交改动</value></data>
+  <data name="Tray.StaleTip" xml:space="preserve"><value>（其中 {0} 个待复查）</value></data>
+  <data name="Tray.Tab" xml:space="preserve"><value>托盘提醒</value></data>
+  <data name="Tray.Heading" xml:space="preserve"><value>未提交改动提醒</value></data>
+  <data name="Tray.Counts" xml:space="preserve"><value>正在提醒 {0} · 已豁免 {1}</value></data>
+  <data name="Tray.Description" xml:space="preserve"><value>仓库有未提交改动时，托盘图标会显示感叹号。勾选“豁免”后，该仓库仍会正常检查，但不会触发提醒。每个工作树单独设置，修改自动保存。</value></data>
+  <data name="Tray.Search" xml:space="preserve"><value>搜索仓库名称或路径</value></data>
+  <data name="Tray.Filter" xml:space="preserve"><value>按提醒状态筛选</value></data>
+  <data name="Tray.All" xml:space="preserve"><value>全部仓库</value></data>
+  <data name="Tray.Active" xml:space="preserve"><value>正在提醒</value></data>
+  <data name="Tray.MutedOnly" xml:space="preserve"><value>已豁免</value></data>
+  <data name="Tray.NoMatch" xml:space="preserve"><value>没有符合筛选条件的仓库。</value></data>
+  <data name="Tray.Empty" xml:space="preserve"><value>在主面板添加仓库后，就可以在这里设置提醒。</value></data>
+  <data name="Tray.Mute" xml:space="preserve"><value>豁免</value></data>
+  <data name="Tray.MuteAccessible" xml:space="preserve"><value>豁免 {0} 的托盘提醒（{1}）</value></data>
+  <data name="Tray.MuteAction" xml:space="preserve"><value>豁免托盘提醒</value></data>
+  <data name="Tray.RestoreAction" xml:space="preserve"><value>恢复托盘提醒</value></data>
+  <data name="Tray.MutedHint" xml:space="preserve"><value>已豁免托盘提醒，仍会检查此仓库。</value></data>
+  <data name="Tray.Muted" xml:space="preserve"><value>已豁免 {0} 的托盘提醒，仍会检查此仓库。</value></data>
+  <data name="Tray.Restored" xml:space="preserve"><value>已恢复 {0} 的托盘提醒。</value></data>
   <data name="Tray.Help" xml:space="preserve"><value>点击托盘图标打开面板，展开后也不占任务栏位置。右键可打开设置或退出。若图标在右下角的小箭头内，可将它拖到外面，或在 Windows 任务栏设置中开启显示；是否收纳由 Windows 管理。</value></data>
   <data name="Source.Tab" xml:space="preserve"><value>来源规则</value></data>
   <data name="Source.PriorityHint" xml:space="preserve"><value>精确域名优先；通配规则取最长后缀。规则只影响显示。</value></data>
@@ -303,4 +323,40 @@
   <data name="Repository.ScanOnAdd" xml:space="preserve"><value>同时查找子仓库</value></data>
   <data name="Repository.ScanProgress" xml:space="preserve"><value>正在扫描：已检查 {0} 个目录，发现 {1} 个仓库…</value></data>
   <data name="Repository.ScanTimeLimit" xml:space="preserve"><value>已达到扫描时间上限（约 30 秒），可先导入已发现的仓库。结果可能不完整，可从较小的子仓库继续扫描。</value></data>
+  <data name="Update.Tab" xml:space="preserve"><value>软件更新</value></data>
+  <data name="Update.Current" xml:space="preserve"><value>当前版本 {0} · Windows x64</value></data>
+  <data name="Update.Explanation" xml:space="preserve"><value>只下载有变化的文件。更新前验证发布签名和文件校验值，更新后自动重启。替换文件或启动新版失败时会尝试恢复旧版。</value></data>
+  <data name="Update.Idle" xml:space="preserve"><value>尚未检查更新</value></data>
+  <data name="Update.Manual" xml:space="preserve"><value>仅在点击时检查，何时下载和重启由你决定。</value></data>
+  <data name="Update.Check" xml:space="preserve"><value>检查更新</value></data>
+  <data name="Update.Apply" xml:space="preserve"><value>下载并重启</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>正在检查更新…</value></data>
+  <data name="Update.Latest" xml:space="preserve"><value>已是此更新源的最新版本</value></data>
+  <data name="Update.Ahead" xml:space="preserve"><value>已安装版本高于更新源版本，保留当前版本</value></data>
+  <data name="Update.Available" xml:space="preserve"><value>发现新版本</value></data>
+  <data name="Update.Summary" xml:space="preserve"><value>版本 {0} · {1} 个文件有变化 · 需下载 {2}。更新会保留你的仓库列表、分组和偏好设置。</value></data>
+  <data name="Update.SourceLabel" xml:space="preserve"><value>更新源</value></data>
+  <data name="Update.Default" xml:space="preserve"><value>GitHub（默认）</value></data>
+  <data name="Update.Local" xml:space="preserve"><value>本机测试</value></data>
+  <data name="Update.SourceHint" xml:space="preserve"><value>填写 HTTPS 基础地址或本机更新目录。检查成功后会为当前配置记住地址。只接受受信任发布者签名的更新。</value></data>
+  <data name="Update.SaveSourceFailed" xml:space="preserve"><value>未能保存更新源地址。</value></data>
+  <data name="Update.Preparing" xml:space="preserve"><value>正在准备更新…</value></data>
+  <data name="Update.Downloading" xml:space="preserve"><value>已校验 {0}/{1} 个文件 · {2} / {3}</value></data>
+  <data name="Update.Restarting" xml:space="preserve"><value>正在重启 RepoTracker…</value></data>
+  <data name="Update.RestartHint" xml:space="preserve"><value>校验期间请保持程序运行。</value></data>
+  <data name="Update.Canceled" xml:space="preserve"><value>已取消更新</value></data>
+  <data name="Update.Unchanged" xml:space="preserve"><value>原程序文件保持不变。</value></data>
+  <data name="Update.Installed" xml:space="preserve"><value>更新成功，新版本已正常启动。</value></data>
+  <data name="Update.Restored" xml:space="preserve"><value>更新失败，已恢复到上一个版本。</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>更新未能继续</value></data>
+  <data name="Update.Error.Source" xml:space="preserve"><value>请检查网络和更新源，可使用 HTTPS 基础地址或本机更新目录。</value></data>
+  <data name="Update.Error.NotPublished" xml:space="preserve"><value>此更新源暂未提供更新清单。请核对地址或稍后重试。</value></data>
+  <data name="Update.Error.Signature" xml:space="preserve"><value>发布签名验证失败，已阻止安装。</value></data>
+  <data name="Update.Error.InvalidPackage" xml:space="preserve"><value>更新内容不完整或未通过校验。请核对更新源后重试。</value></data>
+  <data name="Update.Error.FullSetup" xml:space="preserve"><value>此版本需要完整升级。请在原安装目录运行新版 Setup。</value></data>
+  <data name="Update.Error.LocalChanges" xml:space="preserve"><value>程序文件与安装记录不符，已保留原文件。请检查文件或用完整安装包修复。</value></data>
+  <data name="Update.Error.Busy" xml:space="preserve"><value>请退出其他 RepoTracker 实例后重试。</value></data>
+  <data name="Update.Error.Launch" xml:space="preserve"><value>更新器未能就绪。请关闭其他实例，检查目录权限后重试。</value></data>
+  <data name="Update.Error.Rollback" xml:space="preserve"><value>恢复未完成。请保留程序目录中的备份，并使用完整安装包修复。</value></data>
+  <data name="Update.Error.IO" xml:space="preserve"><value>请检查更新源、磁盘空间和目录权限。尚未安装更新。</value></data>
 </root>
